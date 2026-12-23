@@ -59,11 +59,29 @@ node run.mjs stop
 Then look at every image in `out/` before committing: a scene can "succeed" with a mark in the
 wrong place.
 
+## Videos of the features (README and site)
+
+`record.mjs` records one video per feature from the same test VS Code:
+
+```sh
+node run.mjs setup && node record.mjs prepare && node run.mjs start
+node run.mjs shots designer-new-screen designer-build   # the screen of the designer video
+node record.mjs all && node record.mjs publish          # to docs/public/motion
+node run.mjs stop
+```
+
+A new scene goes in `scenes/motion.mjs` (title, captions in English and Portuguese, `poster()`);
+make it fail (`must`) when the feature does not show, then watch the video anyway. The debugger
+scene needs `build/main.exe` in the copy of the sample project: the sources compiled with `-b`,
+linked with a `dbg_lib.prg` that works with your compiler (see
+[known issues](../../known-issues.md)).
+
 ## Files
 
 | File | What |
 | :--- | :--- |
 | `run.mjs` | The command line above |
+| `record.mjs`, `scenes/motion.mjs` | The videos of the features |
 | `config.mjs` | Settings and Windows ↔ WSL paths |
 | `vscode.mjs` | Isolated profile, start/stop/resize of the test VS Code, and the helpers of the scenes (`command`, `openFile`, `textRect`, `hoverText`, `waitRect`, `reset`, `shot`...) |
 | `designer.mjs` | Helpers for the screen designer (its page is a webview frame): `openDesigner`, `paletteAdd`, `setProp`, `dRect`... |
@@ -122,3 +140,9 @@ wrong place.
   library is already complete.
 - **No real names** in images: the sample project uses neutral names. To fix an existing image, use
   `coverNames` from `annotate.mjs` (yellow label with a neutral name over the real one).
+
+Each caption lasts as long as it takes to read it: after recording, `pacing.mjs` cuts the time the
+screen stays still and holds a caption that is too short (`node pacing.check.mjs` checks it). After
+changing those rules, `node record.mjs pace all` applies them to the recordings in `out/motion`,
+then `join` and `publish`. Change the caption with `say()` when what happens on screen changes, and
+call `end()` before a cleanup that must not be seen.
