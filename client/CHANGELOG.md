@@ -1,3 +1,17 @@
+## [1.6.8](https://github.com/bruno-ns/harbour-xharbour-community/compare/v1.6.7...v1.6.8) (2026-12-23)
+
+
+### Bug Fixes
+
+* **debugger:** build with xHarbour and let the program end when the editor closes ([70ad039](https://github.com/bruno-ns/harbour-xharbour-community/commit/70ad039e940129b93ab38b2642f67b5f4d2f125c))
+* **server:** stop hanging with the cursor on the first word of a file ([754b87b](https://github.com/bruno-ns/harbour-xharbour-community/commit/754b87bb3a0785989de37522f222431c6922ab66))
+
+
+### Documentation
+
+* **README:** fit the videos to the time needed to read each caption ([0da4242](https://github.com/bruno-ns/harbour-xharbour-community/commit/0da424221b87c58fba1248e92803a7e69b8ca648))
+* **README:** show a video of each feature and fix the site build ([8183350](https://github.com/bruno-ns/harbour-xharbour-community/commit/81833508b24f3cc3e57cdecd54ca028b9d26a43f))
+
 # Unreleased
  - **Language server** fix: the server stopped answering (hover, completion, go to definition and formatting stayed "Loading...") with the cursor on the first word of a file that starts with code, such as `FUNCTION Main()` on line 1. The search for the word under the cursor widened its window while the word touched the edge of it, and the start of the document is an edge that never moves. The start and the end of the document are no longer treated as a cut; the search moved to `server/src/wordAt.ts`, with tests.
  - **Docs** the README shown by the Marketplace starts with a picture of each feature, linked to its video, followed by one demonstration per feature. The videos were recorded again, because several did not show what their caption said, and are now files of the repository instead of pages of the site.
