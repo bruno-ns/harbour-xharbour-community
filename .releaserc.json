@@ -1,8 +1,5 @@
 {
-  "branches": [
-    "main",
-    { "name": "staging", "prerelease": "rc" }
-  ],
+  "branches": ["main"],
   "tagFormat": "v${version}",
   "plugins": [
     [

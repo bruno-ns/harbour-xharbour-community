@@ -52,8 +52,19 @@ jobs:
       - name: Build
         run: npm run build
 
+      # main: the minor used by the betas cannot be a stable version
+      - name: Reserve the version of the betas
+        if: github.ref_name == 'main'
+        run: |
+          read -r tag commit <<< "$(node scripts/release-version.js reserve)"
+          if [ -n "$tag" ]; then
+            git tag "$tag" "$commit^{}"
+            git push origin "$tag"
+          fi
+
       - name: Run semantic-release
         id: semantic
+        if: github.ref_name == 'main'
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
@@ -67,29 +78,43 @@ jobs:
             echo "published=false" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: Set pre-release flag
-        if: steps.semantic.outputs.published == 'true'
-        id: flag
+      # staging: a pre-release (beta) with an odd minor, see scripts/release-version.js
+      - name: Package the beta
+        id: beta
+        if: github.ref_name == 'staging'
         run: |
-          if [ "${{ github.ref_name }}" = "staging" ]; then
-            echo "pre_release=--pre-release" >> "$GITHUB_OUTPUT"
-          else
-            echo "pre_release=" >> "$GITHUB_OUTPUT"
-          fi
+          VERSION=$(node scripts/release-version.js beta)
+          cd client
+          npm version "$VERSION" --no-git-tag-version
+          rm -f ../harbour-extension.vsix
+          npx --yes @vscode/vsce package --pre-release --out ../harbour-extension.vsix
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
 
       - name: Publish to VS Code Marketplace
-        if: steps.semantic.outputs.published == 'true' && env.HAS_VSCE_PAT == 'true'
+        id: marketplace
+        if: (steps.semantic.outputs.published == 'true' || steps.beta.outcome == 'success') && env.HAS_VSCE_PAT == 'true'
         env:
           VSCE_PAT: ${{ secrets.VSCE_PAT }}
         working-directory: client
-        run: npx --yes @vscode/vsce publish ${{ steps.flag.outputs.pre_release }} --packagePath ../harbour-extension.vsix
+        run: npx --yes @vscode/vsce publish ${{ github.ref_name == 'staging' && '--pre-release' || '' }} --packagePath ../harbour-extension.vsix
 
       - name: Publish to Open VSX
-        if: steps.semantic.outputs.published == 'true' && env.HAS_OVSX_PAT == 'true'
+        if: (steps.semantic.outputs.published == 'true' || steps.beta.outcome == 'success') && env.HAS_OVSX_PAT == 'true'
         env:
           OVSX_PAT: ${{ secrets.OVSX_PAT }}
         working-directory: client
-        run: npx --yes ovsx publish ${{ steps.flag.outputs.pre_release }} --packagePath ../harbour-extension.vsix
+        run: npx --yes ovsx publish ${{ github.ref_name == 'staging' && '--pre-release' || '' }} --packagePath ../harbour-extension.vsix
+
+      # the tag keeps the number from being used again, even if Open VSX failed
+      - name: GitHub pre-release of the beta
+        if: always() && steps.beta.outcome == 'success' && steps.marketplace.outcome != 'failure'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.beta.outputs.version }}
+        run: >
+          gh release create "beta-v$VERSION" harbour-extension.vsix
+          --prerelease --target "$GITHUB_SHA"
+          --title "v$VERSION (beta)" --generate-notes
 
       - name: Summary
         if: always()
@@ -98,8 +123,8 @@ jobs:
             echo "## Release summary"
             echo ""
             echo "- Branch: \`${{ github.ref_name }}\`"
-            echo "- Published: \`${{ steps.semantic.outputs.published || 'false' }}\`"
-            echo "- Version: \`${{ steps.semantic.outputs.version || 'n/a' }}\`"
+            echo "- Published: \`${{ steps.semantic.outputs.published == 'true' || steps.marketplace.outcome == 'success' }}\`"
+            echo "- Version: \`${{ steps.semantic.outputs.version || steps.beta.outputs.version || 'n/a' }}\`"
             echo "- VS Code Marketplace token: \`${{ env.HAS_VSCE_PAT }}\`"
             echo "- Open VSX token: \`${{ env.HAS_OVSX_PAT }}\`"
           } >> "$GITHUB_STEP_SUMMARY"
