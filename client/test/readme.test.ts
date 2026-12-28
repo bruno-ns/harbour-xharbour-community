@@ -11,12 +11,11 @@ describe("README media", () => {
     ...readme.matchAll(/(?:\/main\/|\/blob\/main\/)(docs\/public\/motion\/[\w.-]+)/g),
   ].map((m) => m[1]);
 
-  it("has a picture, a video and an animation for each feature", () => {
-    const names = (suffix: string) =>
-      files.filter((f) => f.endsWith(suffix)).map((f) => path.basename(f, suffix)).sort();
-    expect(names(".card.jpg").length).toBeGreaterThan(0);
-    expect(names(".en.mp4")).toEqual(names(".card.jpg"));
-    expect(names(".en.gif")).toEqual(names(".card.jpg"));
+  it("shows an animation for each feature, and no video", () => {
+    const sections = readme.split(/^## /m)[1].split(/^### /m).slice(1);
+    expect(sections.length).toBeGreaterThan(0);
+    for (const section of sections) expect(section).toMatch(/motion\/[\w-]+\.en\.gif/);
+    expect(files.filter((f) => !f.endsWith(".en.gif"))).toEqual([]);
   });
 
   it("points only to files that exist", () => {
