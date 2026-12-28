@@ -1,3 +1,5 @@
+- **Docs** the README no longer has the table of pictures that opened a video of each feature: it repeated, outside the page, what the animation of each feature already shows. Each feature keeps its own GIF, and the video files of the features were removed; only the presentation video (English and Portuguese) remains.
+
 ## [1.6.8](https://github.com/bruno-ns/harbour-xharbour-community/compare/v1.6.7...v1.6.8) (2026-12-23)
 
 
