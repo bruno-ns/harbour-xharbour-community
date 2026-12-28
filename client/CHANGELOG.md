@@ -1,6 +1,15 @@
 - **CI** fix: a push to `staging` could not publish a beta: it made a version such as `1.7.0-rc.1`, which the Marketplace refuses, in a package not marked as pre-release. `staging` now publishes a pre-release with an odd minor (1.7.x), and stable versions from `main` skip that minor.
 - **Language server** calls of functions and methods that do not exist are reported while typing. A mistyped name was found only at link time (function) or at run time (method), because the compiler checks one file at a time. The server now compares each call with the file, the public routines of the workspace, `harbour.libraryPaths`, the includes and Harbour; a method is checked only when the class and its parents are known. New settings `harbour.diagnostics.unknownFunctions` and `knownFunctions`, and a quick fix to add a name to the latter.
 
+## [1.6.9](https://github.com/bruno-ns/harbour-xharbour-community/compare/v1.6.8...v1.6.9) (2026-12-28)
+
+
+### Documentation
+
+* **README:** keep only the animation of each feature ([94f1ddf](https://github.com/bruno-ns/harbour-xharbour-community/commit/94f1ddf83541ac486fbd048dfbff07a52a44fe10))
+
+- **Docs** the README no longer has the table of pictures that opened a video of each feature: it repeated, outside the page, what the animation of each feature already shows. Each feature keeps its own GIF, and the video files of the features were removed; only the presentation video (English and Portuguese) remains.
+
 ## [1.6.8](https://github.com/bruno-ns/harbour-xharbour-community/compare/v1.6.7...v1.6.8) (2026-12-23)
 
 
