@@ -2,6 +2,7 @@ import * as fs from "fs";
 import * as path from "path";
 import { ClassInfo, FunctionInfo, scanSource } from "./classes";
 import { CommandRule, parseCommandRules } from "./commandClauses";
+import { declaredNames } from "./declaredNames";
 import { CommandObjects, parseCommandObjects } from "./typeInference";
 
 interface CachedFile<T> {
@@ -55,6 +56,10 @@ const SLICE_MS = 250;
 export class LibraryIndex {
   classes = new Map<string, ClassInfo>();
   functions = new Map<string, FunctionInfo>();
+  /** every name the folders declare, also in `.ch` and C sources */
+  names = new Set<string>();
+  /** the folders are still being read */
+  loading = false;
   private folders: string[] = [];
 
   /** Reads the folders again when the list changed. */
@@ -62,6 +67,8 @@ export class LibraryIndex {
     const key = folders.join("|");
     if (key === this.folders.join("|")) return;
     this.folders = folders;
+    this.loading = true;
+    const names = new Set<string>();
     const classes = new Map<string, ClassInfo>();
     const functions = new Map<string, FunctionInfo>();
     let sliceStart = Date.now();
@@ -75,7 +82,10 @@ export class LibraryIndex {
           sliceStart = Date.now();
           if (key !== this.folders.join("|")) return;
         }
-        const found = scanSource(readText(file) ?? "", file);
+        const text = readText(file) ?? "";
+        for (const n of declaredNames(text)) names.add(n);
+        if (!/\.prg$/i.test(file)) continue;
+        const found = scanSource(text, file);
         for (const c of found.classes)
           if (!classes.has(c.nameCmp)) classes.set(c.nameCmp, c);
         for (const f of found.functions) {
@@ -88,10 +98,12 @@ export class LibraryIndex {
     }
     this.classes = classes;
     this.functions = functions;
+    this.names = names;
+    this.loading = false;
   }
 }
 
-/** `.prg` files of a folder and its subfolders. */
+/** Harbour and C sources of a folder and its subfolders. */
 function listSources(folder: string): string[] {
   const result: string[] = [];
   const pending = [folder];
@@ -107,7 +119,7 @@ function listSources(folder: string): string[] {
       const full = path.join(dir, e.name);
       if (e.isDirectory()) {
         if (!e.name.startsWith(".")) pending.push(full);
-      } else if (/\.prg$/i.test(e.name)) result.push(full);
+      } else if (/\.(prg|ch|c|cpp)$/i.test(e.name)) result.push(full);
     }
   }
   return result;
@@ -117,6 +129,7 @@ interface IncludeEntry {
   objects: CommandObjects;
   rules: CommandRule[];
   includes: string[];
+  names: string[];
 }
 
 /**
@@ -136,6 +149,15 @@ export class CommandObjectsCache {
     for (const entry of this.walk(names, documentDir, searchDirs))
       for (const [k, v] of entry.objects) if (!result.has(k)) result.set(k, v);
     return result;
+  }
+
+  /** Names declared by the includes (pseudo functions, classes). */
+  collectNames(
+    names: string[],
+    documentDir: string,
+    searchDirs: string[],
+  ): string[] {
+    return this.walk(names, documentDir, searchDirs).flatMap((entry) => entry.names);
   }
 
   /** The command rules of the includes, with their clauses. */
@@ -178,7 +200,12 @@ export class CommandObjectsCache {
       const inc = /^\s*#\s*include\s+["<]([^">]+)[">]/i.exec(line);
       if (inc) includes.push(inc[1].trim());
     }
-    const value = { objects, rules: parseCommandRules(text), includes };
+    const value = {
+      objects,
+      rules: parseCommandRules(text),
+      includes,
+      names: declaredNames(text),
+    };
     this.files.set(file, { mtimeMs: m, value });
     return value;
   }

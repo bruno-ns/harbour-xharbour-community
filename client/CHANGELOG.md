@@ -1,4 +1,5 @@
 - **CI** fix: a push to `staging` could not publish a beta: it made a version such as `1.7.0-rc.1`, which the Marketplace refuses, in a package not marked as pre-release. `staging` now publishes a pre-release with an odd minor (1.7.x), and stable versions from `main` skip that minor.
+- **Language server** calls of functions and methods that do not exist are reported while typing. A mistyped name was found only at link time (function) or at run time (method), because the compiler checks one file at a time. The server now compares each call with the file, the public routines of the workspace, `harbour.libraryPaths`, the includes and Harbour; a method is checked only when the class and its parents are known. New settings `harbour.diagnostics.unknownFunctions` and `knownFunctions`, and a quick fix to add a name to the latter.
 
 ## [1.6.8](https://github.com/bruno-ns/harbour-xharbour-community/compare/v1.6.7...v1.6.8) (2026-12-23)
 

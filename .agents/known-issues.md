@@ -17,6 +17,14 @@ add one when you find a problem you will not fix now.
 - `harbour.designer.newName` (the prompt of *New screen*) is not translated in
   `package.nls.es.json` and `package.nls.it.json`.
 
+## Language server
+
+- **Two workspace scans at startup.** `onInitialized` scans with depth 3 before the settings
+  arrive, then the settings start another scan. The first one is not stopped and adds its files to
+  the index of the second, so subfolders are indexed even with `harbour.workspaceDepth` 0.
+- **Harbour internal functions** such as `__dbgSENDMSG` are not in `hbdocs.missing`, so the
+  unknown function check reports them.
+
 ## Documentation
 
 - `docs/guide/completion.md` does not say that classes in subfolders need

@@ -477,6 +477,32 @@
           "default": "hint",
           "markdownDescription": "%harbour.diagnostics.unusedFunctions%"
         },
+        "harbour.diagnostics.unknownFunctions": {
+          "type": "string",
+          "enum": [
+            "off",
+            "hint",
+            "information",
+            "warning"
+          ],
+          "enumDescriptions": [
+            "%harbour.diagnostics.unknownFunctions.off%",
+            "%harbour.diagnostics.unknownFunctions.hint%",
+            "%harbour.diagnostics.unknownFunctions.information%",
+            "%harbour.diagnostics.unknownFunctions.warning%"
+          ],
+          "default": "information",
+          "markdownDescription": "%harbour.diagnostics.unknownFunctions%"
+        },
+        "harbour.diagnostics.knownFunctions": {
+          "type": "array",
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "uniqueItems": true,
+          "markdownDescription": "%harbour.diagnostics.knownFunctions%"
+        },
         "harbour.validation.ignoreWarnings": {
           "type": "array",
           "default": [],

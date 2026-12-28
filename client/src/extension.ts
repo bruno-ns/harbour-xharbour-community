@@ -78,6 +78,8 @@ export function activate(context: vscode.ExtensionContext): void {
     documentSelector: ["harbour"],
     synchronize: {
       configurationSection: ["harbour", "search", "editor"],
+      // sources changed outside the editor, for the unknown function check
+      fileEvents: vscode.workspace.createFileSystemWatcher("**/*.{prg,ch}"),
     },
   };
   const cl = new LanguageClient(

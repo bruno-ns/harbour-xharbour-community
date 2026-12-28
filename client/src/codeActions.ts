@@ -20,6 +20,12 @@ import {
   routineMemvarInsertion,
 } from "./quickFixEdits";
 
+/** Adds a name to `harbour.diagnostics.knownFunctions`. */
+const IGNORE_NAME_COMMAND = "harbour.ignoreUnknownName";
+
+/** Diagnostics of the language server for calls of things that do not exist. */
+const UNKNOWN_CODES = new Set(["unknown-function", "unknown-method"]);
+
 /** Language of the explanation pages: the setting, or the VS Code display language. */
 const pageLanguage = (): string =>
   explanationLanguage(
@@ -38,6 +44,7 @@ const pageLanguage = (): string =>
  * | W0001, W0002 | Declare MEMVAR in this routine / for the whole file, use M->name |
  * | W0003 (and the language server's `unused-variable`) | Remove the variable |
  * | W0032 | Remove the initial value (when the warning is on the declaration) |
+ * | `unknown-function`, `unknown-method` | Add the name to the known functions |
  * | F0029 | Open the include paths setting |
  */
 
@@ -55,6 +62,7 @@ export function activate(context: vscode.ExtensionContext): void {
     vscode.commands.registerCommand(EXPLAIN_COMMAND, (code: string) =>
       explain(context, code),
     ),
+    vscode.commands.registerCommand(IGNORE_NAME_COMMAND, ignoreName),
     vscode.commands.registerCommand(SET_EXPLANATION_LANGUAGE_COMMAND, setExplanationLanguage),
     vscode.languages.registerCodeActionsProvider(
       "harbour",
@@ -90,6 +98,20 @@ async function setExplanationLanguage(
   const position = new vscode.Position(line, character);
   editor.selection = new vscode.Selection(position, position);
   await vscode.commands.executeCommand("editor.action.showHover");
+}
+
+/** Keeps the name in the settings of the workspace (of the user, without one). */
+async function ignoreName(name: string): Promise<void> {
+  const config = vscode.workspace.getConfiguration("harbour");
+  const known = config.get<string[]>("diagnostics.knownFunctions", []);
+  if (known.some((k) => k.toLowerCase() === name.toLowerCase())) return;
+  await config.update(
+    "diagnostics.knownFunctions",
+    [...known, name],
+    vscode.workspace.workspaceFolders
+      ? vscode.ConfigurationTarget.Workspace
+      : vscode.ConfigurationTarget.Global,
+  );
 }
 
 async function explain(
@@ -131,6 +153,8 @@ class CompilerDiagnosticActions implements vscode.CodeActionProvider {
         if (isIdentifier) pushIfDefined(actions, removeVariableAction(document, diagnostic, name));
       if (upper === "W0032" && isIdentifier)
         pushIfDefined(actions, removeInitialValueAction(document, diagnostic, name));
+      if (UNKNOWN_CODES.has(code) && isIdentifier)
+        actions.push(ignoreNameAction(diagnostic, name));
       if (upper === "F0029") actions.push(openIncludeSettingAction(diagnostic));
       if (DOCUMENTED_CODES.has(upper)) actions.push(explainAction(diagnostic, upper));
     }
@@ -234,6 +258,16 @@ function removeInitialValueAction(
   );
   action.diagnostics = [diagnostic];
   action.edit = replaceLine(document, line, text);
+  return action;
+}
+
+function ignoreNameAction(diagnostic: vscode.Diagnostic, name: string): vscode.CodeAction {
+  const action = new vscode.CodeAction(
+    localize("harbour.quickFix.ignoreName", name),
+    vscode.CodeActionKind.QuickFix,
+  );
+  action.diagnostics = [diagnostic];
+  action.command = { command: IGNORE_NAME_COMMAND, title: action.title, arguments: [name] };
   return action;
 }
 
