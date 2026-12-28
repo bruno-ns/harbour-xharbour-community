@@ -34,6 +34,8 @@ export interface ClassInfo {
   assignments: Map<string, { expression: string; body: string[] }[]>;
   file?: string;
   line: number;
+  /** has declarations this reader does not know: it may have more members */
+  open?: boolean;
 }
 
 export interface FunctionInfo {
@@ -123,6 +125,9 @@ const METHOD_DEF = /^\s*method\s+(\w+)\b.*?\bclass\s+(\w+)/i;
 const ROUTINE_DEF =
   /^\s*(static\s+|init\s+|exit\s+)?(?:function|procedure)\s+(\w+)\s*(\([^)]*\))?/i;
 const RETURN_STMT = /^\s*return\b\s*(.*)$/i;
+/** Lines of a class body that declare no member. */
+const NEUTRAL_IN_CLASS =
+  /^\s*(?:$|#|(?:export(?:ed)?|hidden|protected|visible|public)\s*:?\s*$|(?:class\s+)?assign\s)/i;
 const DATA_OPTIONS =
   /\s(as|init|exported|export|hidden|protected|readonly|ro|visible|persistent|property|instantiate|shared|is|in)\b/i;
 
@@ -265,7 +270,9 @@ export function scanSource(
             (inline !== null && /(^|[\s,(])self\s*\)?\s*$/i.test(inline[1])),
           valueClass: inline ? constructorClass(inline[1]) : undefined,
         });
+        continue;
       }
+      if (!NEUTRAL_IN_CLASS.test(code)) inClass.open = true;
       continue;
     }
     const cls = CLASS_START.exec(code);

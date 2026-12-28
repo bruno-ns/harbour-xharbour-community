@@ -120,6 +120,10 @@ These checks do not need the compiler: they run on the text, as you type.
 | :------ | :------ | :----------- |
 | `harbour.diagnostics.unusedVariables` | `hint` | `LOCAL` and `STATIC` variables and parameters never used, or only assigned. `hint` shows them faded; `warning` also lists them in Problems; `off` turns it off |
 | `harbour.diagnostics.unusedFunctions` | `hint` | `STATIC FUNCTION` / `STATIC PROCEDURE` never called in their file. Same values |
+| `harbour.diagnostics.unknownFunctions` | `information` | Calls of functions and methods that were not found. `information` and `warning` are listed in Problems; `hint` only underlines lightly; `off` turns it off |
+| `harbour.diagnostics.knownFunctions` | `[]` | Names that exist but are not in any source (a compiled `.lib`, a DLL). `*` and `?` can be used |
+| `harbour.diagnostics.unknownFunctions` | `information` | Calls of functions and methods that were not found. `information` and `warning` are listed in Problems; `hint` only underlines lightly; `off` turns it off |
+| `harbour.diagnostics.knownFunctions` | `[]` | Names that exist but are not in any source (a compiled `.lib`, a DLL). `*` and `?` can be used |
 | `harbour.diagnostics.explanationLanguage` | `auto` | Language of the pages that explain a compiler message (hover and **Explain**): `auto` (the language of VS Code), `en` or `pt-br` |
 
 ## Completion and navigation

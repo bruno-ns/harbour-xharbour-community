@@ -15,6 +15,8 @@ import {
 import * as rename from "./rename";
 import * as highlight from "./highlight";
 import * as unused from "./unused";
+import * as unknownCalls from "./unknownCalls";
+import { declaredNames } from "./declaredNames";
 import * as formatter from "./formatter";
 import { wordAt } from "./wordAt";
 import type { WordAt } from "./wordAt";
@@ -25,6 +27,7 @@ import {
   ClassMember,
   FunctionInfo,
   logicalLines,
+  LogicalLine,
   scanSource,
 } from "./classes";
 import {
@@ -102,6 +105,13 @@ let unusedVariablesSetting: unused.UnusedVariablesSetting =
 // harbour.diagnostics.unusedFunctions: off | hint | warning
 let unusedFunctionsSetting: unused.UnusedVariablesSetting =
   unused.DEFAULT_UNUSED_FUNCTIONS_SETTING;
+// harbour.diagnostics.unknownFunctions and .knownFunctions
+let unknownCallsSetting: unknownCalls.UnknownCallsSetting =
+  unknownCalls.DEFAULT_UNKNOWN_CALLS_SETTING;
+let isIgnoredName: (name: string) => boolean = () => false;
+// while the workspace is being read, nothing can be said to be missing
+let scanGeneration = 0;
+let scanning = false;
 
 const keywords = provider.keywords;
 
@@ -228,6 +238,12 @@ connection.onDidChangeConfiguration((params) => {
       unusedFunctionsSetting = newFunctionsSetting;
       for (const doc of documents.all()) scheduleUnusedDiagnostics(doc);
     }
+    unknownCallsSetting = unknownCalls.parseUnknownCallsSetting(
+      params.settings.harbour.diagnostics?.unknownFunctions,
+    );
+    isIgnoredName = unknownCalls.nameMatcher(
+      params.settings.harbour.diagnostics?.knownFunctions,
+    );
   }
   const oldDepth = workspaceDepth;
   if (params.settings.harbour && params.settings.harbour.extraIncludePaths) {
@@ -243,8 +259,15 @@ connection.onDidChangeConfiguration((params) => {
   const libraryPaths: unknown = params.settings.harbour?.libraryPaths;
   libraryIndex
     .load(resolveFolders(Array.isArray(libraryPaths) ? libraryPaths : []))
-    .catch(() => undefined);
+    .catch(() => undefined)
+    .then(refreshDiagnostics);
+  refreshDiagnostics();
 });
+
+/** Computes the diagnostics of every open document again. */
+function refreshDiagnostics(): void {
+  for (const doc of documents.all()) scheduleUnusedDiagnostics(doc);
+}
 
 const libraryIndex = new LibraryIndex();
 const fileSourceCache = new FileSourceCache();
@@ -402,9 +425,20 @@ interface DirEntry {
 }
 
 function parseWorkspace(): void {
+  const generation = ++scanGeneration;
+  // counted per scan: an older one can still be running
+  let pending = 0;
+  scanning = false;
+  /** one folder or file was read */
+  function done(): void {
+    if (--pending > 0 || generation !== scanGeneration) return;
+    scanning = false;
+    refreshDiagnostics();
+  }
   let nOpenend = 0;
   const fileQueue: Array<[string, boolean]> = [];
-  function appendFile(completePath: string, cMode: boolean): void {
+  function appendFile(completePath: string, cMode: boolean, queued = false): void {
+    if (!queued) pending++;
     if (nOpenend < 1000) {
       const fileUri = canonicalUri(Uri.file(completePath).toString());
       const pp = new provider.Provider(true);
@@ -414,8 +448,9 @@ function parseWorkspace(): void {
         UpdateFile(prov);
         if (fileQueue.length > 0) {
           const nextFile = fileQueue.pop()!;
-          appendFile(nextFile[0], nextFile[1]);
+          appendFile(nextFile[0], nextFile[1], true);
         }
+        done();
       });
     } else {
       fileQueue.push([completePath, cMode]);
@@ -423,8 +458,10 @@ function parseWorkspace(): void {
   }
   function parseDir(dir: string, depth: number, prgFiles?: string[]): void {
     if (!prgFiles) prgFiles = [];
+    pending++;
+    scanning = true;
     fs.readdir(dir, function (_err, ff) {
-      if (ff === undefined) return;
+      if (ff === undefined) return done();
       const entries = statDirEntries(dir, ff);
       const files: DirEntry[] = new Array(entries.length);
       for (let i = 0; i < entries.length; i++) {
@@ -485,6 +522,7 @@ function parseWorkspace(): void {
           }
         }
       }
+      done();
     });
   }
   databases = {};
@@ -1248,6 +1286,40 @@ function getStdHelp(word: string, _nC: number): server.SignatureInformation[] {
 const documents = new server.TextDocuments(server_textdocument.TextDocument);
 documents.listen(connection);
 
+documents.onDidSave(refreshDiagnostics);
+
+// files created, changed or deleted outside the editor (a checkout, a pull)
+connection.onDidChangeWatchedFiles((params) => {
+  const open = new Set(documents.all().map((d) => canonicalUri(d.uri)));
+  for (const change of params.changes) {
+    const uri = canonicalUri(change.uri);
+    if (open.has(uri)) continue;
+    const file = Uri.parse(change.uri).fsPath;
+    if (change.type === server.FileChangeType.Deleted) delete files[uri];
+    else if (uri in files || isInScannedFolder(file)) {
+      new provider.Provider(true).parseFile(file, uri, false).then((pp) => {
+        UpdateFile(pp);
+        refreshDiagnostics();
+      });
+    }
+  }
+  refreshDiagnostics();
+});
+
+/** Whether a new file would be read by the workspace scan. */
+function isInScannedFolder(file: string): boolean {
+  if (!/\.(prg|ch)$/i.test(file) || !fs.existsSync(file)) return false;
+  return workspaceRoots.some((root) => {
+    const relative = path.relative(Uri.parse(root).fsPath, path.dirname(file));
+    if (relative.startsWith("..") || path.isAbsolute(relative)) return false;
+    const folders = relative === "" ? [] : relative.split(path.sep);
+    return (
+      folders.length <= (workspaceDepth ?? 0) &&
+      folders.every(isScannableDirectory)
+    );
+  });
+}
+
 documents.onDidChangeContent((e) => {
   const uri = Uri.parse(e.document.uri);
   if (uri.scheme !== "file") return;
@@ -1298,8 +1370,16 @@ function scheduleUnusedDiagnostics(
 function publishUnusedDiagnostics(uri: string): void {
   const doc = documents.get(uri);
   if (!doc) return;
-  let diagnostics: unused.UnusedDiagnostic[] = [];
-  if (unusedVariablesSetting !== "off" || unusedFunctionsSetting !== "off") {
+  let diagnostics: Omit<unused.UnusedDiagnostic, "tags">[] = [];
+  const checkCalls =
+    unknownCallsSetting !== "off" &&
+    !scanning &&
+    !libraryIndex.loading;
+  if (
+    checkCalls ||
+    unusedVariablesSetting !== "off" ||
+    unusedFunctionsSetting !== "off"
+  ) {
     const pp = parseDocument(doc);
     const lineText = (line: number): string =>
       doc.getText(server.Range.create(line, 0, line, 1e8));
@@ -1313,6 +1393,7 @@ function publishUnusedDiagnostics(uri: string): void {
         unusedFunctionsSetting,
       ),
     ];
+    if (checkCalls) diagnostics.push(...callDiagnostics(doc, pp, lineText));
   }
   connection.sendDiagnostics({
     uri,
@@ -1326,6 +1407,108 @@ documents.onDidClose((e) => {
   pendingUnusedDiagnostics.delete(e.document.uri);
   connection.sendDiagnostics({ uri: e.document.uri, diagnostics: [] });
 });
+
+/** Calls of the document to functions and methods that do not exist. */
+function callDiagnostics(
+  doc: server_textdocument.TextDocument,
+  pp: provider.Provider,
+  lineText: (line: number) => string,
+): Omit<unused.UnusedDiagnostic, "tags">[] {
+  const text = doc.getText();
+  const docLines = text.split(/\r?\n/);
+  const docUri = canonicalUri(doc.uri);
+  const lookups = sourceLookups(text, docUri);
+  const uri = Uri.parse(doc.uri);
+  const dir = path.dirname(uri.fsPath);
+  const searchDirs = includeSearchDirs(dir);
+  const commandObjects = commandObjectsCache.collect(pp.includes, dir, searchDirs);
+  const exists = knownFunctionNames(pp, docUri, text, dir, searchDirs);
+  const routines = new Map<number, LogicalLine[]>();
+  const calls = unknownCalls.findUnknownCalls(pp, lineText, {
+    functionExists: (name) => exists(name) || isIgnoredName(name),
+    classes: lookups.classes,
+    classOfObject: (lineNr, colonCol) => {
+      const full = typeInference.trailingExpression(
+        lineText(lineNr).substring(0, colonCol + 1),
+      );
+      const expression = full === "::" ? "::" : full.slice(0, -1);
+      if (expression.length === 0) return undefined;
+      const routine = typeInference.enclosingRoutine(docLines, lineNr);
+      let lines = routines.get(routine.start);
+      if (!lines) {
+        lines = logicalLines(docLines.slice(routine.start).join("\n"));
+        routines.set(routine.start, lines);
+      }
+      const cls = typeInference.inferExpression(expression, {
+        lines: lines
+          .filter((l) => l.line < lineNr - routine.start)
+          .map((l) => l.text),
+        selfClass: routine.selfClass,
+        lookup: lookups.classes,
+        commandObjects,
+        functions: lookups.functions,
+      });
+      return cls ? lookups.classes(cls) : undefined;
+    },
+  });
+  return unknownCalls.unknownCallDiagnostics(
+    calls.filter((c) => !isIgnoredName(c.name)),
+    unknownCallsSetting,
+  );
+}
+
+/**
+ * The functions a document can call: its own, the public ones of the
+ * workspace, the libraries and Harbour, and the pseudo functions and command
+ * words of the includes.
+ */
+function knownFunctionNames(
+  pp: provider.Provider,
+  docUri: string,
+  text: string,
+  dir: string,
+  searchDirs: string[],
+): (nameCmp: string) => boolean {
+  const names = new Set<string>(declaredNames(text));
+  const addFile = (source: provider.Provider, own: boolean) => {
+    for (const info of source.funcList) {
+      const isStatic = info.kind.endsWith("*");
+      if (
+        (own || !isStatic) &&
+        /^(function|procedure|class|define|C-FUNC)/.test(info.kind)
+      )
+        names.add(info.nameCmp);
+    }
+    for (const name of source.declared) names.add(name);
+  };
+  addFile(pp, true);
+  for (const file in files) if (file !== docUri) addFile(files[file], false);
+  for (const file in includes) addFile(includes[file], false);
+  const includeNames = ["std.ch", ...pp.includes];
+  for (const [command, words] of commandWordsCache.collect(includeNames, dir, searchDirs)) {
+    for (const word of command.split(" ")) names.add(word);
+    for (const word of words) names.add(word);
+  }
+  for (const entry of commandObjectsCache.collectNames(pp.includes, dir, searchDirs))
+    names.add(entry);
+  return (nameCmp) =>
+    names.has(nameCmp) ||
+    libraryIndex.names.has(nameCmp) ||
+    harbourNames().has(nameCmp);
+}
+
+let harbourNameSet: Set<string> | undefined;
+
+/** Names of the functions of Harbour, xHarbour and their contribs. */
+function harbourNames(): Set<string> {
+  if (!harbourNameSet || harbourNameSet.size === 0)
+    harbourNameSet = new Set(
+      [...docs.map((d) => d.name ?? ""), ...missing.map((m) => m[0])].map((n) =>
+        n.toLowerCase(),
+      ),
+    );
+  return harbourNameSet;
+}
 
 function parseDocument(
   doc: server_textdocument.TextDocument,

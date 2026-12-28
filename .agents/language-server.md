@@ -56,6 +56,15 @@ Diagnostics of the server itself (not of the compiler), shown while typing:
 - The compiler-based validator also reports some of these (W0003, W0032);
   `client/src/validationDedup.ts` keeps the same problem from appearing twice.
 
+## Unknown functions and methods (`unknownCalls.ts`, `declaredNames.ts`)
+
+Diagnostics while typing for `name(` and `object:name(` that do not exist. A false alarm is worse
+than a missed one: nothing is reported while the workspace or the libraries are being read, a
+method only when the class and all its parents are known (`ClassInfo.open` marks a class body with
+declarations `classes.ts` does not know), and the words of `#command` rules are accepted as names.
+Names that are not routines (`#xtranslate`, `REQUEST`, DLL functions...) come from
+`declaredNames.ts`. The client watches `**/*.{prg,ch}` so files changed outside the editor count.
+
 ## Formatter (`formatter.ts`, `commandWords.ts`)
 
 Document and range formatting with the rules `harbour.formatter.*` (indentation, case of keywords

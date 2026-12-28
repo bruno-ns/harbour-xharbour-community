@@ -25,6 +25,7 @@ const labels: Record<string, Labels> = {
     changelog: "Changelog",
     pages: {
       "guide/unused-code": "Unused code while you type",
+      "guide/unknown-functions": "Functions and methods that do not exist",
       "guide/compiler-messages": "Explanations of compiler messages",
       "guide/completion": "Completion of class members",
       "guide/screen-designer/": "Overview and first screen",
@@ -58,6 +59,7 @@ const labels: Record<string, Labels> = {
     changelog: "Histórico de mudanças",
     pages: {
       "guide/unused-code": "Código não usado enquanto você digita",
+      "guide/unknown-functions": "Funções e métodos que não existem",
       "guide/compiler-messages": "Explicação das mensagens do compilador",
       "guide/completion": "Autocompletar membros de classe",
       "guide/screen-designer/": "Visão geral e primeira tela",
@@ -91,6 +93,7 @@ const labels: Record<string, Labels> = {
     changelog: "Historial de cambios",
     pages: {
       "guide/unused-code": "Código sin usar mientras escribes",
+      "guide/unknown-functions": "Funciones y métodos que no existen",
       "guide/compiler-messages": "Explicación de los mensajes del compilador",
       "guide/completion": "Autocompletado de miembros de clase",
       "guide/screen-designer/": "Visión general y primera pantalla",
@@ -124,6 +127,7 @@ const labels: Record<string, Labels> = {
     changelog: "Registro delle modifiche",
     pages: {
       "guide/unused-code": "Codice non usato mentre scrivi",
+      "guide/unknown-functions": "Funzioni e metodi che non esistono",
       "guide/compiler-messages": "Spiegazione dei messaggi del compilatore",
       "guide/completion": "Completamento dei membri di classe",
       "guide/screen-designer/": "Panoramica e prima schermata",
@@ -163,6 +167,7 @@ const sections: Record<"guide" | "designer" | "reference" | "contributing", stri
     "guide/completion",
     "guide/validation",
     "guide/unused-code",
+    "guide/unknown-functions",
     "guide/compiler-messages",
     "guide/navigation",
     "guide/formatting",

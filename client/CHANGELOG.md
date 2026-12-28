@@ -1,3 +1,5 @@
+- **Language server** calls of functions and methods that do not exist are reported while typing. A mistyped name was found only at link time (function) or at run time (method), because the compiler checks one file at a time. The server now compares each call with the file, the public routines of the workspace, `harbour.libraryPaths`, the includes and Harbour; a method is checked only when the class and its parents are known. New settings `harbour.diagnostics.unknownFunctions` and `knownFunctions`, and a quick fix to add a name to the latter.
+
 ## [1.6.8](https://github.com/bruno-ns/harbour-xharbour-community/compare/v1.6.7...v1.6.8) (2026-12-23)
 
 

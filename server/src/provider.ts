@@ -1,5 +1,6 @@
 import * as fs from "fs";
 import * as readline from "readline";
+import { declaredInLine } from "./declaredNames";
 
 export const keywords: string[] = [
   "local",
@@ -272,6 +273,8 @@ export class Provider {
   /** the state of lines */
   lineStates: lineState[] = [];
   references: Record<string, reference[]> = {};
+  /** names (lower case) declared by other means than a routine, see declaredNames.ts */
+  declared: string[] = [];
 
   constructor(light?: boolean) {
     this.light = light !== undefined ? light : false;
@@ -322,6 +325,7 @@ export class Provider {
     this.commands = [];
     this.lineStates = [];
     this.references = {};
+    this.declared = [];
   }
 
   resetComments(): void {
@@ -1023,6 +1027,7 @@ export class Provider {
     this.currLinePreProc = this.clPPArray.join("\r\n");
     this.currLine = this.clArray.join("\r\n");
     if (this.currLine.trim().length === 0) return;
+    this.declared.push(...declaredInLine(this.currLine.replace(/;\r\n/g, " ")));
     if (this.firstLineComment >= 0) {
       if (this.firstLineComment < this.startLine - 1)
         this.AddMultilineComment(this.firstLineComment, this.startLine - 1);
