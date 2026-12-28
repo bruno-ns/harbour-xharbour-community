@@ -1,3 +1,10 @@
+## [1.6.9](https://github.com/bruno-ns/harbour-xharbour-community/compare/v1.6.8...v1.6.9) (2026-12-28)
+
+
+### Documentation
+
+* **README:** keep only the animation of each feature ([94f1ddf](https://github.com/bruno-ns/harbour-xharbour-community/commit/94f1ddf83541ac486fbd048dfbff07a52a44fe10))
+
 - **Docs** the README no longer has the table of pictures that opened a video of each feature: it repeated, outside the page, what the animation of each feature already shows. Each feature keeps its own GIF, and the video files of the features were removed; only the presentation video (English and Portuguese) remains.
 
 ## [1.6.8](https://github.com/bruno-ns/harbour-xharbour-community/compare/v1.6.7...v1.6.8) (2026-12-23)
