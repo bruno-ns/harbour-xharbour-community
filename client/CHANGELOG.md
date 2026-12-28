@@ -1,3 +1,5 @@
+- **CI** fix: a push to `staging` could not publish a beta: it made a version such as `1.7.0-rc.1`, which the Marketplace refuses, in a package not marked as pre-release. `staging` now publishes a pre-release with an odd minor (1.7.x), and stable versions from `main` skip that minor.
+
 ## [1.6.8](https://github.com/bruno-ns/harbour-xharbour-community/compare/v1.6.7...v1.6.8) (2026-12-23)
 
 
