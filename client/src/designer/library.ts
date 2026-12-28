@@ -5,6 +5,9 @@
  * components shown in the palette: which Windows class goes into the `.rc`,
  * its default style and size, and the REDEFINE written in the `.prg`.
  */
+import type { GridColumnProperty, GridSpec } from "./gridColumns";
+import { gridClauseNames, gridCode, GridContext, memberLines, styleOf } from "./gridColumns";
+import { XBROWSE_GRID, XBROWSE_MEMBERS } from "./xbrowseGrid";
 import { effectiveStyle, isVisual, listValues, RcControl } from "./rcModel";
 
 /**
@@ -44,6 +47,15 @@ export interface ComponentProperty {
   valueType?: "text" | "number" | "date" | "logical" | "object" | "array" | "block" | "any";
   /** suggested values (the field still accepts any text) */
   values?: string[];
+  /**
+   * not a clause: line written after the command of the control
+   * (`{grid}:nRowHeight := {value}`), where `{grid}` is its variable
+   */
+  code?: string | string[];
+  /** text of the property (default: the name) */
+  label?: string;
+  /** the designer can create a function for the value (see `GridColumnProperty`) */
+  function?: { params: string; value: string; returns?: string };
   /** the command needs this clause */
   required?: boolean;
   /**
@@ -128,6 +140,8 @@ export interface AttachedLabelLayout {
 export interface DesignerComponent {
   /** unique name, written in the `.rc` as `// component: NAME` */
   name: string;
+  /** the component has columns (a browse), edited in the designer */
+  grid?: GridSpec;
   /** text shown in the palette */
   label?: string;
   /**
@@ -533,7 +547,8 @@ export const BUILTIN_LIBRARIES: DesignerLibrary[] = [
         icon: "table",
         redefine: "REDEFINE XBROWSE {var} ID {id} OF {dialog}",
         varPrefix: "oBrw",
-        properties: [{ name: "DATASOURCE", kind: "expression" }, { name: "COLUMNS", kind: "textList" }, { name: "HEADERS", kind: "textList" }, { name: "COLSIZES", kind: "list", valueType: "number" }, { name: "PICTURES", kind: "textList" }, { name: "AUTOSORT", kind: "flag" }, { name: "FASTEDIT", kind: "flag" }, { name: "CELL", kind: "flag" }, { name: "LINES", kind: "flag" }, { name: "ON CHANGE", kind: "expression" }, { name: "ON DBLCLICK", kind: "expression" }],
+        properties: [{ name: "DATASOURCE", kind: "expression" }, { name: "COLUMNS", kind: "textList" }, { name: "HEADERS", kind: "textList" }, { name: "COLSIZES", kind: "list", valueType: "number" }, { name: "PICTURES", kind: "textList" }, { name: "AUTOSORT", kind: "flag" }, { name: "FASTEDIT", kind: "flag" }, { name: "CELL", kind: "flag" }, { name: "LINES", kind: "flag" }, { name: "ON CHANGE", kind: "expression" }, { name: "ON DBLCLICK", kind: "expression" }, { name: "ON RIGHT CLICK", kind: "expression" }, { name: "FOOTERS", kind: "flag" }, { name: "UPDATE", kind: "flag" }, { name: "WHEN", kind: "expression" }, ...XBROWSE_MEMBERS],
+        grid: XBROWSE_GRID,
       },
       {
         name: "FOLDEREX",
@@ -927,8 +942,13 @@ export function clauseList(
   const values = control.props ?? {};
   const parts: string[] = [];
   const known = new Set<string>();
+  // the columns of the designer write their own lists (FIELDS, HEADERS...)
+  const ofColumns = new Set(
+    (component?.grid && control.columns?.length ? gridClauseNames(component.grid) : []).map((n) => n.toUpperCase()),
+  );
   for (const p of component?.properties ?? []) {
     known.add(p.name.toUpperCase());
+    if (p.code !== undefined || ofColumns.has(p.name.toUpperCase())) continue;
     let value = codeOf(p, (values[p.name] ?? "").trim());
     if (value === "" && p.emptyValue && emptyNeeded(p, values)) value = p.emptyValue;
     if (value === "") continue;
@@ -939,7 +959,7 @@ export function clauseList(
   }
   // values of clauses the library no longer lists are still written
   for (const [k, v] of Object.entries(values))
-    if (!isInternal(k) && !known.has(k.toUpperCase()) && v.trim() !== "")
+    if (!isInternal(k) && !known.has(k.toUpperCase()) && !ofColumns.has(k.toUpperCase()) && v.trim() !== "")
       parts.push(`${k} ${v}`);
   return parts;
 }
@@ -1115,6 +1135,88 @@ export function partsLine(
   return redefineLine(copy, { ...component, redefine: template }, dialogVar, names);
 }
 
+/** How the columns of a control are written, or undefined when it has none. */
+export function gridContextOf(control: RcControl, component: DesignerComponent | undefined, grid: string): GridContext | undefined {
+  if (!component?.grid || !control.columns?.length) return undefined;
+  return {
+    spec: component.grid,
+    grid,
+    style: styleOf(component.grid, control.props?._style),
+    data: control.props?._data,
+    source: control.props?._source,
+    declare: control.props?._declare !== "false",
+  };
+}
+
+/** The command of a control and the lines about it (the columns of a grid). */
+/** Words of the comments written in the code, translated. */
+export interface CodeLabels {
+  grid: string;
+  gridSettings: string;
+  buttons: string;
+}
+
+export const CODE_LABELS: CodeLabels = { grid: "Grid", gridSettings: "Grid settings", buttons: "Buttons" };
+
+export interface ControlCode {
+  line: string;
+  /** the lines of the command as written in the file */
+  block: string[];
+  /** lines of the columns */
+  after: string[];
+  /** lines about the control itself */
+  settings: string[];
+  /** variable of the columns, to declare */
+  columnVar?: string;
+  /** variable of the data of a grid, to declare */
+  declare?: { name: string; init: string };
+}
+
+export function controlCode(
+  control: RcControl,
+  component: DesignerComponent | undefined,
+  dialogVar: string,
+  names: ScreenNames = new ScreenNames(),
+): ControlCode | undefined {
+  if (!component?.redefine) return undefined;
+  const variable = names.varOf(control, component);
+  const context = gridContextOf(control, component, variable);
+  const grid = context ? gridCode(context, control.columns!) : undefined;
+  const write = (clauses: string) =>
+    withClauses(component.redefine!, clauses)
+      .replace(/\{var\}/g, variable)
+      .replace(/\{value\}/g, names.valueOf(control, component))
+      .replace(/\{id\}/g, control.id)
+      .replace(/\{dialog\}/g, dialogVar)
+      .replace(/\{text\}/g, "'" + control.text.replace(/'/g, "''") + "'")
+      .replace(/\s{2,}/g, " ")
+      .trim();
+  const own = clauseText(control, component);
+  const line = write([own, ...(grid?.clauses ?? [])].filter((c) => c !== "").join(" "));
+  // a grid with list clauses: one list on each line, the items one under the other
+  let block = [line];
+  if (grid && grid.lists.length > 0) {
+    const listed = new Set(grid.lists.map((l) => l.clause));
+    const others = [own, ...grid.clauses.filter((c) => !listed.has(c))].filter((c) => c !== "").join(" ");
+    // the mark keeps each list apart and is not changed by the cleanup of spaces
+    const marked = write([others, ...grid.lists.map((_l, i) => `\u0002${i}`), "\u0002"].join(" "));
+    const [head, ...rest] = marked.split("\u0002");
+    const tail = rest.pop()!.trim();
+    const parts = [head.trim(), ...grid.lists.map((l) => "    " + l.aligned), ...(tail ? ["    " + tail] : [])];
+    block = parts.map((p, i) => (i < parts.length - 1 ? `${p} ;` : p));
+  }
+  const members = (component.properties ?? []).filter((p) => p.code !== undefined) as GridColumnProperty[];
+  const settings = [...(grid?.settings ?? []), ...(variable ? memberLines(members, control.props ?? {}, variable) : [])];
+  return {
+    line,
+    block,
+    settings,
+    after: grid?.lines ?? [],
+    ...(grid?.columnVar ? { columnVar: grid.columnVar } : {}),
+    ...(grid?.declare ? { declare: grid.declare } : {}),
+  };
+}
+
 /** REDEFINE line of a control, or undefined when its component has none. */
 export function redefineLine(
   control: RcControl,
@@ -1122,15 +1224,7 @@ export function redefineLine(
   dialogVar: string,
   names: ScreenNames = new ScreenNames(),
 ): string | undefined {
-  if (!component?.redefine) return undefined;
-  return withClauses(component.redefine, clauseText(control, component))
-    .replace(/\{var\}/g, names.varOf(control, component))
-    .replace(/\{value\}/g, names.valueOf(control, component))
-    .replace(/\{id\}/g, control.id)
-    .replace(/\{dialog\}/g, dialogVar)
-    .replace(/\{text\}/g, "'" + control.text.replace(/'/g, "''") + "'")
-    .replace(/\s{2,}/g, " ")
-    .trim();
+  return controlCode(control, component, dialogVar, names)?.line;
 }
 
 /**
@@ -1167,10 +1261,12 @@ export function skeletonOf(
   groups: ControlGroup[],
   libraries: DesignerLibrary[],
   names: ScreenNames = new ScreenNames(),
+  labels: CodeLabels = CODE_LABELS,
 ): string[] {
   const vars: string[] = [];
   const values: string[] = [];
   const lines: string[] = [];
+  const columnVars = new Set<string>();
   // variables typed in raw clauses (REDEFINE EXGET cNome) are the user's: the
   // generated names do not take them
   for (const group of groups)
@@ -1183,6 +1279,15 @@ export function skeletonOf(
     }
   for (const group of groups) {
     const groupLines: string[] = [];
+    // grids are set apart with a title, buttons that follow each other share one
+    let last: "grid" | "button" | "other" | undefined;
+    const add = (kind: "grid" | "button" | "other", written: string[], title?: string) => {
+      const starts = kind === "grid" || kind !== last;
+      if (last && starts && (kind !== "other" || last !== "other")) groupLines.push("");
+      if (title && starts) groupLines.push(`// ${title}`);
+      groupLines.push(...written);
+      last = kind;
+    };
     for (const control of group.controls) {
       if (!isVisual(control)) continue;
       const component = componentOf(control, libraries);
@@ -1199,11 +1304,17 @@ export function skeletonOf(
           if (component.redefine?.includes(`{value${i + 1}}`))
             values.push(`LOCAL ${names.partValueOf(m, component)}${init}`);
         });
-        groupLines.push(line);
+        add("other", [line]);
         continue;
       }
-      const line = redefineLine(control, component, group.dialogVar, names);
-      if (!line) continue;
+      const code = controlCode(control, component, group.dialogVar, names);
+      if (!code) continue;
+      if (code.columnVar) columnVars.add(code.columnVar);
+      if (code.declare) {
+        const name = code.declare.name.toLowerCase();
+        // two grids of the same data declare it once
+        if (!values.some((l) => l.split(/\s|:=/)[1]?.toLowerCase() === name)) values.push(`LOCAL ${code.declare.name} := ${code.declare.init}`);
+      }
       if (component.redefine?.includes("{var}") && names.varOf(control, component))
         vars.push(names.varOf(control, component));
       // {value} in the REDEFINE, in a clause, or the emptyValue of a clause left empty
@@ -1219,16 +1330,24 @@ export function skeletonOf(
           if (!values.some((l) => l.split(/\s|:=/)[1]?.toLowerCase() === v.toLowerCase())) values.push(local);
         }
       }
-      groupLines.push(line);
+      const variable = component.redefine?.includes("{var}") ? names.varOf(control, component) : "";
+      if (component.grid && control.columns?.length) {
+        const settings = code.settings.length > 0 ? ["", `// ${labels.gridSettings}`, ...code.settings] : [];
+        add("grid", [...code.block, ...code.after, ...settings], `${labels.grid} ${variable} (${component.name})`.replace("  ", " "));
+      } else if (/BTN|BUTTON/i.test(component.name) && !/RADIO|CHECK/i.test(component.name))
+        add("button", [...code.block, ...code.after, ...code.settings], labels.buttons);
+      else add("other", [...code.block, ...code.after, ...code.settings]);
     }
     if (groupLines.length === 0) continue;
     if (group.title) {
       if (lines.length > 0) lines.push("");
       lines.push(`// ${group.title}`);
-    }
+      if (groupLines[0]?.startsWith("//")) lines.push("");
+    } else if (lines.length > 0) lines.push("");
     lines.push(...groupLines);
   }
   const result: string[] = [...values];
+  vars.push(...columnVars);
   if (vars.length > 0) result.push("LOCAL " + vars.join(", "));
   if (result.length > 0) result.push("");
   return result.concat(lines);
@@ -1329,6 +1448,7 @@ export function dialogCode(
   dialogVar: string,
   pages: ControlGroup[] = [],
   names: ScreenNames = new ScreenNames(),
+  labels: CodeLabels = CODE_LABELS,
 ): { lines: string[]; functions: string[][]; defines: string[][] } {
   const all = allComponents(libraries).map((c) => c.component);
   const lines: string[] = [];
@@ -1349,7 +1469,7 @@ export function dialogCode(
   }
   // the dialog and the datasets keep their names; the controls do not take them
   names.reserve(dialogVar, ...controls.filter((c) => c.kind === "NONVISUAL").map((c) => c.id));
-  const skeleton = skeletonOf([{ controls, dialogVar }, ...pages], libraries, names);
+  const skeleton = skeletonOf([{ controls, dialogVar }, ...pages], libraries, names, labels);
   if (lines.length > 0 && skeleton.length > 0 && !skeleton[0].startsWith("LOCAL"))
     lines.push("");
   return { lines: lines.concat(skeleton), functions, defines };

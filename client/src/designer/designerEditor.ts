@@ -2,7 +2,8 @@ import * as vscode from "vscode";
 import * as fs from "fs";
 import * as path from "path";
 import { localize } from "../messageBundle";
-import { applyToRc, ClauseChange, compareRegion, dialogVarOf, regionOf, shownCode } from "./prgSync";
+import { applyToRc, ClauseChange, COLUMNS_CLAUSE, compareRegion, dialogVarOf, regionOf, shownCode } from "./prgSync";
+import { ImportedField, importColumns } from "./columnImport";
 import { checkRc, checkScreen } from "./screenChecks";
 import { controlProblems, problemMessage, ScreenDiagnostics } from "./screenDiagnostics";
 import {
@@ -17,10 +18,12 @@ import {
   ScreenNames,
   BUILTIN_LIBRARIES,
   codeWithDefines,
+  DesignerComponent,
   DesignerLibrary,
   dialogCode,
   mergeGenerated,
   validateLibrary,
+  CodeLabels,
 } from "./library";
 import { expandPattern, libraryFromCh } from "./chLibrary";
 import {
@@ -46,6 +49,15 @@ function panelOrder(value: unknown): "original" | "ascending" | "descending" {
 }
 
 /** When the designer shows the measurements: `drag` (the default), `selected`, `alt` or `off`. */
+/** Words of the comments written in the `.prg`, in the language of the editor. */
+function codeLabels(): CodeLabels {
+  return {
+    grid: localize("harbour.designer.gridComment"),
+    gridSettings: localize("harbour.designer.gridSettingsComment"),
+    buttons: localize("harbour.designer.buttonsComment"),
+  };
+}
+
 export function measurementMode(value: unknown): "drag" | "selected" | "alt" | "off" {
   return value === "selected" || value === "alt" || value === "off" ? value : "drag";
 }
@@ -161,6 +173,27 @@ const UI_KEYS = [
   "textHint",
   "textListHint",
   "textTip",
+  "column",
+  "columns",
+  "addColumn",
+  "editColumns",
+  "importColumns",
+  "importColumnsHint",
+  "datasetColumns",
+  "convertColumns",
+  "moreProperties",
+  "close",
+  "createFunction",
+  "optionsHint",
+  "dataKind",
+  "dataSource",
+  "declareSource",
+  "codeStyle",
+  "style_command",
+  "style_lines",
+  "style_arrays",
+  "handWritten",
+  "handWrittenHint",
 ];
 
 function uiStrings(): Record<string, string> {
@@ -345,7 +378,9 @@ export class RcDesignerProvider implements vscode.CustomTextEditorProvider {
       const dialogs = parseRc(document.getText());
       // the components of Windows / FiveWin get their names in the language of VS Code
       const shownLibraries = libraries.map((lib) =>
-        lib.source === "built-in" ? { ...lib, components: lib.components.map((c) => ({ ...c, label: builtinLabel(c) })) } : lib,
+        lib.source === "built-in"
+          ? { ...lib, components: lib.components.map((c) => ({ ...translatedComponent(c), label: builtinLabel(c) })) }
+          : lib,
       );
       // errors that would only show up when the program opens the screen
       const screenProblems = checkRc(dialogs, libraries);
@@ -433,14 +468,14 @@ export class RcDesignerProvider implements vscode.CustomTextEditorProvider {
           // the names of the whole screen, so a selection gets the same ones as the .prg
           const names = new ScreenNames();
           const groups = screenGroups(dialog, all, libraries, localize("harbour.designer.pageComment"), names);
-          let code = dialogCode(groups.controls, libraries, dialogVar, groups.pages, names);
+          let code = dialogCode(groups.controls, libraries, dialogVar, groups.pages, names, codeLabels());
           if (Array.isArray(m.selection) && m.selection.length > 0) {
             // only the selected controls, of the dialog or of the page being edited
             const edited = all[m.editIndex ?? m.index] ?? dialog;
             const page = groups.pages.find((g) => (g.source ?? g.controls) === edited.controls);
             const source = edited === dialog ? groups.controls : page?.controls ?? edited.controls;
             const controls = source.filter((_c, i) => m.selection.includes(i));
-            code = dialogCode(controls, libraries, page ? page.dialogVar : dialogVar, [], names);
+            code = dialogCode(controls, libraries, page ? page.dialogVar : dialogVar, [], names, codeLabels());
           }
           const lines = codeWithDefines(code);
           if (m.type === "copyRedefine") {
@@ -509,6 +544,11 @@ export class RcDesignerProvider implements vscode.CustomTextEditorProvider {
             await config.update("measurementUnit", measurementUnit(m.measurements.unit), vscode.ConfigurationTarget.Global);
           break;
         }
+        case "importColumns": {
+          const fields = await askColumns();
+          if (fields.length) void panel.webview.postMessage({ type: "columnsImported", fields });
+          break;
+        }
         case "removeTab":
           // given up (or nothing to remove): the document does not change and
           // no model follows, so the webview is told
@@ -540,6 +580,7 @@ export class RcDesignerProvider implements vscode.CustomTextEditorProvider {
   ): string {
     const css = webview.asWebviewUri(vscode.Uri.joinPath(media, "designer.css"));
     const js = webview.asWebviewUri(vscode.Uri.joinPath(media, "designer.js"));
+    const columns = webview.asWebviewUri(vscode.Uri.joinPath(media, "columns.js"));
     const icons = webview.asWebviewUri(
       vscode.Uri.joinPath(codicons, "codicon.css"),
     );
@@ -551,6 +592,7 @@ export class RcDesignerProvider implements vscode.CustomTextEditorProvider {
 <div id="toolbar"></div>
 <div id="main"><div id="canvasArea" tabindex="0"><div id="canvas"></div></div>
 <div id="side"><div id="palette"></div><div id="properties"></div></div></div>
+<script nonce="${nonce}" src="${columns}"></script>
 <script nonce="${nonce}" src="${js}"></script>
 </body></html>`;
   }
@@ -616,6 +658,31 @@ async function insertLines(
     if (functionsText) b.insert(end, eol + functionsText.replace(/^(\r?\n)/, ""));
   });
   vscode.window.showTextDocument(editor.document, editor.viewColumn);
+}
+
+/**
+ * Columns from the SQL, JSON or list of names in the clipboard; asked when the
+ * clipboard has none.
+ */
+async function askColumns(): Promise<ImportedField[]> {
+  const fromClipboard = importColumns(await vscode.env.clipboard.readText());
+  if (fromClipboard.length) return fromClipboard;
+  const typed = await vscode.window.showInputBox({ prompt: localize("harbour.designer.importPrompt"), ignoreFocusOut: true });
+  return typed ? importColumns(typed) : [];
+}
+
+/** Labels written as `%key%` are texts of the extension. */
+function translated<T extends { label?: string; group?: string }>(item: T): T {
+  const text = (value: string | undefined) => value?.replace(/^%(.+)%$/, (_m, key: string) => localize(key));
+  return { ...item, ...(item.label ? { label: text(item.label) } : {}), ...(item.group ? { group: text(item.group) } : {}) };
+}
+
+function translatedComponent(c: DesignerComponent): DesignerComponent {
+  return {
+    ...c,
+    properties: c.properties?.map(translated),
+    ...(c.grid ? { grid: { ...c.grid, data: c.grid.data?.map(translated), properties: c.grid.properties.map(translated) } } : {}),
+  };
 }
 
 /**
@@ -778,9 +845,14 @@ async function resolveConflicts(conflicts: ClauseChange[]): Promise<ClauseChange
   const fromPrg: ClauseChange[] = [];
   const nothing = localize("harbour.designer.syncNothing");
   for (const c of conflicts) {
+    // the columns are compared as a whole: their values are summarised
+    const shown = (code: string) =>
+      c.clause === COLUMNS_CLAUSE
+        ? (JSON.parse(code) as Record<string, string>[]).map((column) => Object.values(column)[0] ?? "").join(" | ") || nothing
+        : shownCode(code, nothing);
     const items = [
-      { label: localize("harbour.designer.syncKeepPrg"), description: shownCode(c.prgCode, nothing), keep: "prg" },
-      { label: localize("harbour.designer.syncKeepRc"), description: shownCode(c.rcCode, nothing), keep: "rc" },
+      { label: localize("harbour.designer.syncKeepPrg"), description: shown(c.prgCode), keep: "prg" },
+      { label: localize("harbour.designer.syncKeepRc"), description: shown(c.rcCode), keep: "rc" },
     ];
     const pick = await vscode.window.showQuickPick(items, {
       placeHolder: localize("harbour.designer.syncConflict", `${c.where} ${c.clause}`),
@@ -936,9 +1008,11 @@ async function updatePrgsAfterSave(rc: vscode.TextDocument, dialogVar: string): 
     if (!fs.existsSync(file)) continue;
     const doc = await vscode.workspace.openTextDocument(vscode.Uri.file(file));
     const eol = doc.eol === vscode.EndOfLine.CRLF ? "\r\n" : "\n";
-    const opts = { functionName: "", comment: [], dialogVar, eol, pageLabel: localize("harbour.designer.pageComment") };
+    const opts = { functionName: "", comment: [], dialogVar, eol, pageLabel: localize("harbour.designer.pageComment"), labels: codeLabels() };
     const updated = updatePrg(doc.getText(), dialog, libraries, opts, dialogs);
-    // only an update: a .prg without the region of the designer is left alone
+    // only an update: a .prg without the region of the designer is left alone, and said so
+    if (updated === undefined)
+      vscode.window.setStatusBarMessage(localize("harbour.designer.prgWithoutRegion", path.basename(file), dialog.name), 8000);
     if (updated !== undefined && updated !== doc.getText()) targets.push({ doc, text: updated, index });
   }
   if (targets.length === 0) return;
@@ -973,7 +1047,7 @@ async function updatePrgsAfterSave(rc: vscode.TextDocument, dialogVar: string): 
     rcText = merged;
     const all = parseRc(rcText);
     const eol = doc.eol === vscode.EndOfLine.CRLF ? "\r\n" : "\n";
-    const opts = { functionName: "", comment: [], dialogVar, eol, pageLabel: localize("harbour.designer.pageComment") };
+    const opts = { functionName: "", comment: [], dialogVar, eol, pageLabel: localize("harbour.designer.pageComment"), labels: codeLabels() };
     const text = updatePrg(doc.getText(), all[index], libraries, opts, all);
     if (text === undefined) continue;
     // a .prg with changes not saved by the user stays unsaved
@@ -1141,7 +1215,7 @@ export async function generateOrUpdatePrg(
     const functionName = functionNameOfFile(file.fsPath);
     const eol = rc.eol === vscode.EndOfLine.CRLF ? "\r\n" : "\n";
     const all = parseRc(rc.getText());
-    const text = newPrg(all[index], libraries, { functionName, comment: prgComment(dialog, rc), dialogVar, eol, pageLabel }, all);
+    const text = newPrg(all[index], libraries, { functionName, comment: prgComment(dialog, rc), dialogVar, eol, pageLabel, labels: codeLabels() }, all);
     // an empty file first, so VS Code saves it with the encoding of the workspace
     await vscode.workspace.fs.writeFile(file, new Uint8Array());
     const doc = await vscode.workspace.openTextDocument(file);
@@ -1161,7 +1235,7 @@ export async function generateOrUpdatePrg(
   }
   const doc = await vscode.workspace.openTextDocument(target);
   const eol = doc.eol === vscode.EndOfLine.CRLF ? "\r\n" : "\n";
-  const opts = { functionName: "", comment: [], dialogVar, eol, pageLabel };
+  const opts = { functionName: "", comment: [], dialogVar, eol, pageLabel, labels: codeLabels() };
   if (updatePrg(doc.getText(), dialog, libraries, opts) !== undefined) {
     // what changed only in the .prg goes to the .rc first; the user chooses in the conflicts
     const rcEol = rc.eol === vscode.EndOfLine.CRLF ? "\r\n" : "\n";
@@ -1212,7 +1286,7 @@ export async function generateOrUpdatePrg(
     case "cursor": {
       // the region goes where the user puts the cursor
       const editor = await show(doc);
-      const lines = [beginMark(dialog.name), ...regionLines(dialog, libraries, dialogVar, all, pageLabel), END_MARK];
+      const lines = [beginMark(dialog.name), ...regionLines(dialog, libraries, dialogVar, all, pageLabel, "", codeLabels()), END_MARK];
       await insertLines(editor, lines, functionsOf(dialog, libraries, dialogVar).map((f) => f.lines));
       await setBase(editor.document.getText(), target.fsPath, dialog.name);
       await link(target);

@@ -33,6 +33,8 @@ export interface RcControl {
    * kept as JSON after the component name: `// component: NAME {"TYPE":"2"}`
    */
   props?: Record<string, string>;
+  /** columns of a grid, each kept in a `// column: {...}` comment after the control */
+  columns?: Record<string, string>[];
   /** the whole line, for COMMENT items */
   raw?: string;
 }
@@ -126,6 +128,8 @@ const DIALOG_COMMENT =
 
 const NONVISUAL_COMMENT =
   /^\s*\/\/\s*nonvisual:\s*([A-Za-z_][\w.]*)\s+([A-Za-z_]\w*)\s*(\{.*\})?\s*$/;
+
+const COLUMN_COMMENT = /^\s*\/\/\s*column:\s*(\{.*\})\s*$/;
 
 /** A control that is drawn in the dialog (not a comment or a non-visual item). */
 export function isVisual(c: RcControl): boolean {
@@ -425,6 +429,16 @@ export function parseRc(text: string): RcDialog[] {
         });
         continue;
       }
+      const column = st.commentOnly !== undefined ? COLUMN_COMMENT.exec(st.commentOnly) : null;
+      const owner = dialog.controls[dialog.controls.length - 1];
+      if (column && owner && isVisual(owner)) {
+        // an empty column ({}) still counts: its position matters
+        const values = parseProps(column[1]) ?? (column[1].replace(/\s/g, "") === "{}" ? {} : undefined);
+        if (values) {
+          owner.columns = [...(owner.columns ?? []), values];
+          continue;
+        }
+      }
       if (st.commentOnly !== undefined) {
         dialog.controls.push({
           kind: "COMMENT",
@@ -496,7 +510,11 @@ export function writeDialog(d: RcDialog, eol = "\r\n"): string {
         `    // nonvisual: ${c.component ?? ""} ${c.id}` +
           (props.length > 0 ? " " + JSON.stringify(Object.fromEntries(props)) : ""),
       );
-    } else out.push("    " + controlLine(c));
+    } else {
+      out.push("    " + controlLine(c));
+      for (const column of c.columns ?? [])
+        out.push(`    // column: ${JSON.stringify(Object.fromEntries(Object.entries(column).filter(([, v]) => v !== "")))}`);
+    }
   }
   out.push("END");
   return out.join(eol) + eol;

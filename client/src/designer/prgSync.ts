@@ -12,6 +12,17 @@
  * gets it when the `.rc` is saved) or in both (a conflict, the user chooses).
  */
 import {
+  comparableColumns,
+  GridColumn,
+  GridColumnProperty,
+  GridContext,
+  GridParsers,
+  gridClauseNames,
+  readGrid,
+  readMembers,
+  styleOf,
+} from "./gridColumns";
+import {
   componentOf,
   ComponentProperty,
   DesignerComponent,
@@ -36,6 +47,17 @@ interface Target {
   /** the dialog itself (DEFINE DIALOG / DEFINE EXDIALOG) */
   isDialog?: boolean;
   component: DesignerComponent | undefined;
+}
+
+/** Name of the change that brings the columns of a grid. */
+export const COLUMNS_CLAUSE = "(columns)";
+/** Name of the change of the lines of a grid no property describes. */
+const EXTRA_CLAUSE = "_extra";
+
+/** Columns of a grid read from a region. */
+interface GridValues {
+  columns: GridColumn[];
+  commands: number;
 }
 
 /** Clause values of a region: key of the statement → clause → code. */
@@ -177,7 +199,11 @@ export function clauseValues(statement: string, properties: ComponentProperty[],
     for (const name of names) {
       const re = words(name);
       let hit: RegExpExecArray | null;
-      while ((hit = re.exec(m))) found.push({ name, start: hit.index, end: hit.index + hit[0].length, p, word: name });
+      while ((hit = re.exec(m))) {
+        // `alias->total`, `oQry:size`: a member with the name of a clause
+        if (/(:|->)\s*$/.test(m.substring(0, hit.index))) continue;
+        found.push({ name, start: hit.index, end: hit.index + hit[0].length, p, word: name });
+      }
     }
   }
   for (const stop of stops) {
@@ -277,11 +303,61 @@ function keyOf(statement: string, dialogVar: string): string | undefined {
   return `${ofText.replace(/\s/g, "").toLowerCase()}|${id[1].toLowerCase()}`;
 }
 
+const parsers: GridParsers = {
+  stored: (p, code) => storedValueOf(p, code),
+  clauses: (statement, properties, stops) => clauseValues(statement, properties, stops),
+  split: (text) => splitTop(text),
+};
+
+/** Variable of the control in its command, from the template of the REDEFINE. */
+function variableIn(statement: string, template: string | undefined): string | undefined {
+  const head = template?.split("{var}");
+  if (!head || head.length < 2) return undefined;
+  const words = head[0].trim().split(/\s+/).join("\\s+");
+  return new RegExp(`^${words}\\s+(\\w+)`, "i").exec(statement)?.[1];
+}
+
+/**
+ * The columns and the lines of the grid of a REDEFINE; the clauses of the
+ * members of the grid are added to `read`.
+ */
+function gridValues(target: Target, statement: string, statements: string[], read: Map<string, string>): GridValues | undefined {
+  const component = target.component;
+  const control = target.control;
+  const members = (component?.properties ?? []).filter((p) => p.code !== undefined) as GridColumnProperty[];
+  if (!component || !control || (!component.grid && members.length === 0)) return undefined;
+  const grid = variableIn(statement, component.redefine);
+  if (!grid) return undefined;
+  let used = new Set<string>();
+  let result: GridValues | undefined;
+  if (component.grid) {
+    const context: GridContext = {
+      spec: component.grid,
+      grid,
+      style: styleOf(component.grid, control.props?._style),
+      data: control.props?._data,
+      source: control.props?._source,
+      declare: control.props?._declare !== "false",
+    };
+    const stops = (component.properties ?? []).filter((p) => p.code === undefined).map((p) => p.name);
+    const columns = readGrid(context, statement, statements, parsers, stops);
+    used = columns.used;
+    result = { columns: columns.columns, commands: columns.commands };
+  }
+  const own = new RegExp(`^${grid}\\s*:`, "i");
+  const about = statements.filter((s) => own.test(s) && !used.has(s));
+  const found = readMembers(members, grid, about, { ...parsers, stored: (_p, code) => code });
+  for (const [name, code] of Object.entries(found)) read.set(name, code);
+  return result;
+}
+
 /** The clause values of the statements of a region, by key. */
-function valuesOf(lines: string[], targets: Map<string, Target>, dialogVar: string): { values: RegionValues; unknown: string[] } {
+function valuesOf(lines: string[], targets: Map<string, Target>, dialogVar: string): { values: RegionValues; grids: Map<string, GridValues>; unknown: string[] } {
   const values: RegionValues = new Map();
+  const grids = new Map<string, GridValues>();
   const unknown: string[] = [];
-  for (const statement of statementsOf(lines)) {
+  const statements = statementsOf(lines);
+  for (const statement of statements) {
     const key = keyOf(statement, dialogVar);
     if (!key) continue;
     const target = targets.get(key);
@@ -291,18 +367,21 @@ function valuesOf(lines: string[], targets: Map<string, Target>, dialogVar: stri
       continue;
     }
     const properties = (target.component?.properties ?? []).filter(
-      (p) => !(target.control && target.control.kind !== "NONVISUAL" && /^(ID|OF)$/i.test(p.name)),
+      (p) => p.code === undefined && !(target.control && target.control.kind !== "NONVISUAL" && /^(ID|OF)$/i.test(p.name)),
     );
     const stops = target.isDialog ? ["RESOURCE", "NAME", "RESNAME", "TITLE"] : ["ID", "OF", "VAR"];
+    if (target.component?.grid) stops.push(...gridClauseNames(target.component.grid));
     const read = clauseValues(statement, properties, stops.filter((s) => !properties.some((p) => p.name.toUpperCase() === s)));
     // TITLE of the dialog: read even when the component does not list it
     if (target.isDialog && !read.has("TITLE")) {
       const title = clauseValues(statement, [{ name: "TITLE" }], ["RESOURCE", "NAME", "RESNAME", ...properties.map((p) => p.name)]);
       if (title.has("TITLE")) read.set("TITLE", title.get("TITLE")!);
     }
+    const grid = target.isDialog ? undefined : gridValues(target, statement, statements, read);
+    if (grid) grids.set(key, grid);
     values.set(key, read);
   }
-  return { values, unknown };
+  return { values, grids, unknown };
 }
 
 /** Name of the dialog variable in a region: `DEFINE DIALOG oDlg RESOURCE ...`. */
@@ -330,14 +409,37 @@ export function compareRegion(
   const dialogVar = dialogVarOf(prgRegion);
   const targets = targetsOf(dialogIndex, all, libraries, dialogVar);
   const prg = valuesOf(prgRegion, targets, dialogVar);
-  const rc = valuesOf(regionLines(all[dialogIndex], libraries, dialogVar, all), targets, dialogVar).values;
-  const base = baseRegion ? valuesOf(baseRegion, targets, dialogVar).values : rc;
+  const rcRead = valuesOf(regionLines(all[dialogIndex], libraries, dialogVar, all), targets, dialogVar);
+  const rc = rcRead.values;
+  const baseRead = baseRegion ? valuesOf(baseRegion, targets, dialogVar) : rcRead;
+  const base = baseRead.values;
   const toRc: ClauseChange[] = [];
   const conflicts: ClauseChange[] = [];
   for (const [key, prgValues] of prg.values) {
     const target = targets.get(key)!;
     const names = new Set<string>([...(target.component?.properties ?? []).map((p) => p.name), ...prgValues.keys()]);
     if (target.isDialog) names.add("TITLE");
+    const prgGrid = prg.grids.get(key);
+    // columns drawn in the designer, or written by hand in the .prg
+    const hasColumns = !!prgGrid && (!!target.control?.columns?.length || prgGrid.commands > 0);
+    if (hasColumns) for (const n of gridClauseNames(target.component!.grid!)) names.delete(n);
+    if (rc.get(key)?.has(EXTRA_CLAUSE)) names.add(EXTRA_CLAUSE);
+    if (hasColumns) {
+      const pc = comparableColumns(prgGrid!.columns);
+      const rcColumns = comparableColumns(rcRead.grids.get(key)?.columns ?? []);
+      const bc = baseRead.grids.has(key) ? comparableColumns(baseRead.grids.get(key)!.columns) : rcColumns;
+      if (pc !== rcColumns) {
+        const change: ClauseChange = {
+          where: `ID ${target.control!.id}`,
+          key,
+          clause: COLUMNS_CLAUSE,
+          rcCode: rcColumns,
+          prgCode: pc,
+        };
+        if (rcColumns === bc) toRc.push(change);
+        else if (pc !== bc) conflicts.push(change);
+      }
+    }
     for (const clause of names) {
       const p = (target.component?.properties ?? []).find((x) => x.name === clause);
       if (p?.kind === "raw") continue;
@@ -349,12 +451,13 @@ export function compareRegion(
       const rv = empty(rc.get(key)?.get(clause));
       const bv = base.has(key) ? empty(base.get(key)!.get(clause)) : rv;
       if (pv === rv) continue;
+      const raw = clause === EXTRA_CLAUSE ? prgValues.get(clause) ?? "" : pv;
       const change: ClauseChange = {
         where: target.isDialog ? "DIALOG" : target.control!.kind === "NONVISUAL" ? target.control!.id : `ID ${target.control!.id}`,
         key,
         clause,
         rcCode: rv,
-        prgCode: pv,
+        prgCode: raw,
       };
       if (rv === bv) toRc.push(change);
       else if (pv !== bv) conflicts.push(change);
@@ -380,11 +483,22 @@ export function applyToRc(
     if (!target) continue;
     const owner = all[target.dialogIndex];
     const props: Record<string, string> = target.isDialog ? (owner.props = owner.props ?? {}) : (target.control!.props = target.control!.props ?? {});
+    if (change.clause === COLUMNS_CLAUSE && target.control) {
+      const old = target.control.columns ?? [];
+      const columns = (JSON.parse(change.prgCode) as GridColumn[]).map((column, i) => {
+        // the functions the designer was asked to create stay with their column
+        const asked = Object.entries(old[i] ?? {}).filter(([k]) => k.startsWith("_fn_"));
+        return { ...column, ...Object.fromEntries(asked) };
+      });
+      target.control.columns = columns;
+      touched.add(target.dialogIndex);
+      continue;
+    }
     const p = (target.component?.properties ?? []).find((x) => x.name === change.clause) ?? {
       name: change.clause,
       kind: change.clause === "TITLE" && target.isDialog ? ("text" as const) : undefined,
     };
-    const stored = storedValueOf(p, change.prgCode);
+    const stored = p.code !== undefined || change.clause === EXTRA_CLAUSE ? change.prgCode : storedValueOf(p, change.prgCode);
     if (target.isDialog && change.clause === "TITLE" && !target.component) {
       // a dialog of FiveWin: a text title is the CAPTION of the .rc; an
       // expression is kept as a clause of the DIALOG

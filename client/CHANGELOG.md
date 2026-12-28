@@ -1,5 +1,13 @@
 - **CI** fix: a push to `staging` could not publish a beta: it made a version such as `1.7.0-rc.1`, which the Marketplace refuses, in a package not marked as pre-release. `staging` now publishes a pre-release with an odd minor (1.7.x), and stable versions from `main` skip that minor.
 - **Language server** calls of functions and methods that do not exist are reported while typing. A mistyped name was found only at link time (function) or at run time (method), because the compiler checks one file at a time. The server now compares each call with the file, the public routines of the workspace, `harbour.libraryPaths`, the includes and Harbour; a method is checked only when the class and its parents are known. New settings `harbour.diagnostics.unknownFunctions` and `knownFunctions`, and a quick fix to add a name to the latter.
+- **Designer** the columns of a browse can be added and edited on the screen. Before, the designer only had `FIELDS` and `HEADERS` as text, and everything else was written by hand in the `.prg`. `XBROWSE` is built in; a library describes its own browse with `grid`.
+- **Designer** columns in the drawing: header and sample rows, click a header to select, drag to reorder, drag the edge to change the width. While resizing, the width follows the mouse and the columns with the same width are named and outlined.
+- **Designer** properties of each column: header, width, alignment, picture, editing, combo box options, colors and font, images, check box, footer total, sorting, `WHEN`, `VALID` and `ON EDIT` (typed as code, or with a function created for you). All columns can also be edited together in a table.
+- **Designer** properties of the browse itself: data kind (array, array of hashes, alias or query), source, row height, marquee style, lines and row colors.
+- **Designer** columns can be created from a SQL `SELECT`, a JSON sample, a list of names, a dataset of the screen, or from the lists already typed in the clauses.
+- **Designer** code of the columns: one command per column, column lines or list clauses, according to the browse. What is changed by hand in the `.prg` is read back into the screen, and lines the designer does not know are kept.
+- **Designer** clearer generated code: a title for each grid with columns, each column and each group of buttons, and one clause or group of clauses per line. A region written in the old layout is rewritten when the screen is saved.
+- **Designer** a `.prg` linked to a `.rc` without the designer region is now reported in the status bar, instead of being skipped silently.
 
 ## [1.6.9](https://github.com/bruno-ns/harbour-xharbour-community/compare/v1.6.8...v1.6.9) (2026-12-28)
 

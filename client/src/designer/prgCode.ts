@@ -22,6 +22,7 @@ import {
   allComponents,
   clauseList,
   clausesMatch,
+  CodeLabels,
   codeOf,
   componentOf,
   ControlGroup,
@@ -29,13 +30,16 @@ import {
   DesignerComponent,
   DesignerLibrary,
   dialogCode,
+  gridContextOf,
   EntryPoint,
   functionNameOf,
   ScreenNames,
   variableName,
 } from "./library";
+import { columnFunctions, GridColumnProperty } from "./gridColumns";
 import {
   isFolder,
+  isVisual,
   listValues,
   option,
   pageNames,
@@ -54,6 +58,8 @@ export interface PrgOptions {
   eol: string;
   /** word of the comment above the controls of each tab (`// Tab 2 - Address`), already translated */
   pageLabel?: string;
+  /** words of the comments above grids and buttons, already translated */
+  labels?: CodeLabels;
 }
 
 const INDENT = "    ";
@@ -85,6 +91,7 @@ export function includesOf(
   // then the includes of the components themselves (dtpicker.ch, richedit.ch)
   for (const c of allComponents(libraries).map((x) => x.component))
     if (used.has(c.name.toLowerCase())) for (const inc of c.includes ?? []) add(inc);
+  for (const inc of componentIncludes(dialog, libraries, allDialogs)) add(inc);
   return includes;
 }
 
@@ -295,6 +302,7 @@ export function regionLines(
   allDialogs: RcDialog[] = [original],
   pageLabel = "Tab",
   functionName = "",
+  labels?: CodeLabels,
 ): string[] {
   const entry = entryPointOf(original, libraries);
   const dialog = entry ? withEntryPoint(original, entry, functionName) : original;
@@ -302,7 +310,7 @@ export function regionLines(
   const names = new ScreenNames();
   if (entry) names.reserve(...entryParameters(entry.rule));
   const groups = screenGroups(dialog, allDialogs, libraries, pageLabel, names);
-  const code = dialogCode(groups.controls, libraries, dialogVar, groups.pages, names);
+  const code = dialogCode(groups.controls, libraries, dialogVar, groups.pages, names, labels);
   const locals: string[] = [`LOCAL ${dialogVar}`];
   const rest: string[] = [];
   let inLocals = true;
@@ -366,6 +374,7 @@ export function newPrg(
   for (const inc of includesOf(dialog, libraries, allDialogs)) out.push(`#include "${inc}"`);
   out.push("", ...screenFunctionLines(dialog, libraries, opts, allDialogs));
   for (const f of functionsOf(dialog, libraries, opts.dialogVar)) out.push("", ...f.lines);
+  for (const f of askedFunctions(dialog, libraries, allDialogs)) out.push("", ...f.lines);
   out.push("");
   return out.join(opts.eol);
 }
@@ -384,7 +393,7 @@ function screenFunctionLines(
     `FUNCTION ${opts.functionName}(${parametersText(dialog, libraries)})`,
     "",
     INDENT + beginMark(dialog.name),
-    ...regionLines(dialog, libraries, opts.dialogVar, allDialogs, opts.pageLabel, opts.functionName).map((l) => (l ? INDENT + l : l)),
+    ...regionLines(dialog, libraries, opts.dialogVar, allDialogs, opts.pageLabel, opts.functionName, opts.labels).map((l) => (l ? INDENT + l : l)),
     INDENT + END_MARK,
     "",
     INDENT + activateLine(dialog, libraries, opts.dialogVar),
@@ -448,11 +457,30 @@ function addMissingIncludes(lines: string[], includes: string[]): void {
 function componentIncludes(dialog: RcDialog, libraries: DesignerLibrary[], allDialogs: RcDialog[]): string[] {
   const includes: string[] = [];
   for (const c of screenControls(dialog, allDialogs)) {
-    if (!c.component) continue;
-    for (const inc of componentOf(c, libraries)?.includes ?? [])
+    const component = componentOf(c, libraries);
+    if (!component) continue;
+    const ofColumns = gridContextOf(c, component, "")?.spec.includes ?? [];
+    for (const inc of [...(c.component ? component.includes ?? [] : []), ...ofColumns])
       if (!includes.some((i) => i.toLowerCase() === inc.toLowerCase())) includes.push(inc);
   }
   return includes;
+}
+
+/** Empty functions the designer was asked to create for values of grids and columns. */
+function askedFunctions(dialog: RcDialog, libraries: DesignerLibrary[], allDialogs: RcDialog[]): { name: string; lines: string[] }[] {
+  const out: { name: string; lines: string[] }[] = [];
+  for (const c of screenControls(dialog, allDialogs)) {
+    const component = componentOf(c, libraries);
+    if (!component || !isVisual(c)) continue;
+    const members = (component.properties ?? []) as GridColumnProperty[];
+    for (const f of [
+      ...columnFunctions(component.grid?.properties ?? [], c.columns ?? []),
+      ...columnFunctions(members, [c.props ?? {}]),
+    ])
+      if (!out.some((o) => o.name.toLowerCase() === f.name.toLowerCase()))
+        out.push({ name: f.name, lines: [`STATIC FUNCTION ${f.name}( ${f.params} )`, "", `RETURN ${f.returns}`] });
+  }
+  return out;
 }
 
 const ROUTINE = /^\s*(?:static\s+|init\s+|exit\s+)?(?:function|procedure|method|class)\b/i;
@@ -508,7 +536,7 @@ export function updatePrg(
     }
     break;
   }
-  const region = regionLines(dialog, libraries, opts.dialogVar, allDialogs, opts.pageLabel, functionName).map((l) =>
+  const region = regionLines(dialog, libraries, opts.dialogVar, allDialogs, opts.pageLabel, functionName, opts.labels).map((l) =>
     l ? indent + l : l,
   );
   lines.splice(begin + 1, end - begin - 1, ...region);
@@ -522,6 +550,12 @@ export function updatePrg(
       while (lines.length > 0 && lines[lines.length - 1].trim() === "") lines.pop();
       lines.push("", ...f.lines, "");
     }
+  }
+  // a function already written is the user's: only the missing ones are added
+  for (const f of askedFunctions(dialog, libraries, allDialogs)) {
+    if (hasRoutine(lines.join("\n"), f.name)) continue;
+    while (lines.length > 0 && lines[lines.length - 1].trim() === "") lines.pop();
+    lines.push("", ...f.lines, "");
   }
   // a component dropped after the .prg was made may need an include of its own (dtpicker.ch)
   addMissingIncludes(lines, componentIncludes(dialog, libraries, allDialogs));

@@ -657,3 +657,162 @@ body.side-left #side {
   margin-left: 3px;
   font-size: 11px;
 }
+
+/* columns of a grid in the drawing */
+.ctl.has-columns {
+  overflow: hidden;
+  display: block;
+  padding: 0;
+}
+.gtable {
+  display: flex;
+  height: 100%;
+  overflow: hidden;
+  text-align: left;
+}
+.gcol {
+  position: relative;
+  flex: none;
+  box-sizing: border-box;
+  border-right: 1px solid #c0c0c0;
+}
+.gcol.on {
+  outline: 2px solid var(--vscode-focusBorder, #007fd4);
+  outline-offset: -2px;
+}
+.gcol.gone {
+  opacity: 0.35;
+}
+.ghead,
+.gcell,
+.gfoot {
+  overflow: hidden;
+  white-space: nowrap;
+  padding: 0 3px;
+  line-height: 1.6;
+}
+.ghead {
+  background: #e4e4e4;
+  color: #000;
+  border-bottom: 1px solid #a0a0a0;
+  font-weight: bold;
+  cursor: grab;
+}
+.gcell {
+  border-bottom: 1px solid #e8e8e8;
+}
+.gcell.editable {
+  background: #ffffe0;
+  color: #000;
+}
+.gfoot {
+  border-top: 1px solid #a0a0a0;
+  font-weight: bold;
+}
+.gsize {
+  position: absolute;
+  top: 0;
+  right: -3px;
+  width: 6px;
+  height: 1.6em;
+  cursor: col-resize;
+  z-index: 1;
+}
+
+/* resize of a column: its width and the columns with the same one */
+.gcol.same {
+  outline: 2px dashed var(--vscode-charts-green, #388a34);
+  outline-offset: -2px;
+}
+.gwidth {
+  position: fixed;
+  z-index: 100;
+  pointer-events: none;
+  white-space: nowrap;
+  padding: 2px 6px;
+  border-radius: 3px;
+  border: 1px solid var(--vscode-editorHoverWidget-border, #454545);
+  background: var(--vscode-editorHoverWidget-background, #252526);
+  color: var(--vscode-editorHoverWidget-foreground, #cccccc);
+}
+.gwidth.match {
+  border-color: var(--vscode-charts-green, #388a34);
+}
+
+/* columns in the properties panel and in their window */
+.column-row {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 1px 4px;
+  cursor: pointer;
+}
+.column-row span {
+  flex: 1;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.column-row.selected {
+  background: var(--vscode-list-activeSelectionBackground);
+  color: var(--vscode-list-activeSelectionForeground);
+}
+button.tool {
+  width: auto;
+  flex: none;
+  padding: 0 6px;
+}
+.column-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 4px 0;
+}
+.with-tool {
+  display: flex;
+  gap: 3px;
+  min-width: 0;
+}
+.with-tool input:first-child {
+  flex: 1;
+  min-width: 0;
+}
+.with-tool input.picker {
+  flex: none;
+  width: 28px;
+  padding: 0;
+}
+.column-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  background: rgba(0, 0, 0, 0.4);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.column-window {
+  max-width: 95vw;
+  max-height: 85vh;
+  overflow: auto;
+  padding: 8px;
+  background: var(--vscode-editor-background);
+  border: 1px solid var(--vscode-widget-border, #888);
+}
+.column-window th,
+.column-window td {
+  text-align: left;
+  vertical-align: top;
+  padding: 2px 3px;
+  white-space: nowrap;
+}
+.column-window td input:not([type="checkbox"]):not([type="color"]),
+.column-window td select,
+.column-window td textarea {
+  width: 120px;
+}
+.column-window textarea {
+  background: var(--vscode-input-background);
+  color: var(--vscode-input-foreground);
+  border: 1px solid var(--vscode-input-border, transparent);
+}
