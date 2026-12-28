@@ -20,6 +20,10 @@ them. User-facing pages: `docs/guide/screen-designer/` (`index`, `drawing`, `pro
 | `prgCode.ts` | The `.prg` of a screen: `newPrg`, `updatePrg`, `addScreenFunction`, the region between the marks |
 | `prgSync.ts` | The way back: clauses written by hand in the region of the `.prg` go back to the screen |
 | `screenChecks.ts`, `prgChecks.ts`, `screenDiagnostics.ts` | Problems of a screen (duplicated ids, a column bound twice, required clauses left empty...) shown in the drawing, in the Problems panel and before generating |
+| `gridColumns.ts` | Columns of a browse: writes them from the `grid` of the component (`GridSpec`) and reads them back; also the values of the browse written as members (`ComponentProperty.code`) |
+| `xbrowseGrid.ts` | The `GridSpec` of the FiveWin `XBROWSE` |
+| `columnImport.ts` | Names of columns from a SQL, a JSON or a list |
+| `client/designer/columns.js` | Preview of the columns, their section of the properties and their table |
 | `idGroups.ts` | First id of each kind of control (`harbour.designer.idGroups`, `idNumbering`) |
 | `client/designer/library.schema.json` | JSON schema of `*.harbour-designer.json` (help and checks while editing a library) |
 
@@ -30,6 +34,7 @@ The `.rc` stays a normal resource script; the designer adds comments the resourc
 | Comment | Meaning |
 | :------ | :------ |
 | `// component: EXGET {"FIELD":"cad_nome"}` after a control | Its component and the values of its clauses |
+| `// column: {"FIELD":"cad_nome"}` after a control | One column of a browse, in order (`_extra`: hand-written lines; `_fn_X`: function to create) |
 | `// nonvisual: EXDATASET oDsCadastro {"TABLE":"..."}` inside the dialog | A component without a window (tray) |
 | `// designer-dialog: EXDIALOG {...}` | The component that opens the screen and its clauses |
 | `// designer-prg: tela_cadastro.prg` | A `.prg` linked to the dialog (one line each) |
@@ -56,6 +61,15 @@ In the `.prg`, only the code between `// designer:begin NAME` and `// designer:e
     ("library not loaded") until the JSON fills them in.
 - Known gap: required clauses of a `REDEFINE` rule (outside `[ ]`) do not become properties; see
   [known-issues.md](known-issues.md).
+
+## Columns: rules to keep
+
+- Writing and reading use the same templates (`clause`, `code`, `array`): a new one needs a round
+  trip test (generate, `compareRegion` with no difference) in `client/test/gridColumns.test.ts`.
+- Columns are compared as a whole (change `(columns)`); unknown lines about a column or the browse
+  go to `_extra` and are written again.
+- Components with and without columns must keep working: list clauses typed by hand (`FIELDS`)
+  are only replaced when the control has columns.
 
 ## The webview
 

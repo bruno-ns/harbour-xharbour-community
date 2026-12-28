@@ -104,6 +104,9 @@
     return e;
   }
 
+  // columns of the grids (columns.js)
+  let gridColumns;
+
   // ---------- components (same rules as library.ts) ----------
 
   function components() {
@@ -186,8 +189,10 @@
     const values = control.props || {};
     const parts = [];
     const known = new Set();
+    const ofColumns = gridColumns.ownedClauses(control);
     for (const p of (component && component.properties) || []) {
       known.add(p.name.toUpperCase());
+      if (p.code !== undefined || ofColumns.has(p.name.toUpperCase())) continue;
       let value = codeOf(p, (values[p.name] || "").trim());
       if (!value && p.emptyValue && emptyNeeded(p, values)) value = p.emptyValue;
       if (!value) continue;
@@ -197,7 +202,7 @@
       else parts.push(p.name + " " + value);
     }
     for (const k in values)
-      if (!k.startsWith("_") && !known.has(k.toUpperCase()) && String(values[k]).trim())
+      if (!k.startsWith("_") && !known.has(k.toUpperCase()) && !ofColumns.has(k.toUpperCase()) && String(values[k]).trim())
         parts.push(k + " " + values[k]);
     return parts;
   }
@@ -1491,6 +1496,7 @@
     }
     const pos = selection.indexOf(i);
     if (pos >= 0) div.classList.add(pos === 0 ? "primary" : "selected");
+    gridColumns.draw(div, c, i);
     div.title = `${c.id} ${c.className}${c.component ? " (" + c.component + ")" : ""}`;
     drawAttachedLabel(container, c, fontSize);
     const issues = problemsOf(c);
@@ -2169,6 +2175,15 @@
           setTabOrder(i);
           return;
         }
+        // the header of a column of the selected grid moves the column, not the grid
+        if (!e.shiftKey && !e.ctrlKey && target.closest(".gcol")) {
+          state.selection = [i];
+          if (gridColumns.startDrag(controls()[i], target, e)) {
+            state.sideTab = "properties";
+            render();
+            return;
+          }
+        }
         if (e.shiftKey || e.ctrlKey) {
           const pos = state.selection.indexOf(i);
           if (pos >= 0) state.selection.splice(pos, 1);
@@ -2666,6 +2681,7 @@
     }
     if (isFolder(c)) renderTabs(box, c, component);
     renderClauses(box, leader, component);
+    gridColumns.renderPanel(box, c);
   }
 
   // ---------- tabs of a folder ----------
@@ -2800,7 +2816,9 @@
   /** The REDEFINE clauses of the component (TYPE, DATASET, VALID...). */
   function renderClauses(box, c, component) {
     // the fixed fields stay at the top; only the clauses follow the order chosen
-    const list = sortedBy((component && component.properties) || [], state.order.properties, (p) => p.name);
+    const ofColumns = gridColumns.ownedClauses(c);
+    const clauses = ((component && component.properties) || []).filter((p) => !ofColumns.has(p.name.toUpperCase()));
+    const list = sortedBy(clauses, state.order.properties, (p) => p.name);
     if (list.length === 0) return;
     box.appendChild(el("h3", { text: t("clauses") }));
     const setValue = (name, value) => {
@@ -2852,7 +2870,8 @@
         }
         input.addEventListener("change", (e) => setValue(p.name, e.target.value.trim()));
       }
-      const label = el("label", { text: p.name + (requiredNow(p, c.props) ? " *" : "") });
+      if (p.code !== undefined && /COLOR$/.test(p.name)) input.placeholder = "CLR_WHITE, RGB( 0, 0, 0 )";
+      const label = el("label", { text: (p.label || p.name) + (requiredNow(p, c.props) ? " *" : "") });
       const type = typeLabel(p);
       if (type) label.appendChild(el("span", { class: "type", text: type }));
       const tips = [p.description, isTextKind(p) ? t("textTip") : ""].filter((x) => x);
@@ -3135,6 +3154,7 @@
     applyPropFilter();
     renderTabOrder();
     applyLayout();
+    gridColumns.renderTable(state.selection.length === 1 ? controls()[state.selection[0]] : undefined);
     restoreFocus(focus);
   }
 
@@ -3145,6 +3165,11 @@
       state.prgChoice[m.dialog] = m.prg;
       saveState();
       renderToolbar();
+      return;
+    }
+    if (m.type === "columnsImported") {
+      const control = state.selection.length === 1 && controls()[state.selection[0]];
+      if (control) gridColumns.imported(control, m.fields);
       return;
     }
     if (m.type === "removeTabCancelled") {
@@ -3238,6 +3263,20 @@
     if (!state.altDown) return;
     state.altDown = false;
     if (state.measure.mode === "alt") renderCanvas();
+  });
+
+  gridColumns = window.createGridColumns({
+    el,
+    t,
+    state,
+    commit,
+    render,
+    componentOf,
+    mainDialog,
+    listValues,
+    displayValue,
+    isTextKind,
+    post: (message) => vscode.postMessage(message),
   });
 
   vscode.postMessage({ type: "ready", dialogVar: state.dialogVar });

@@ -213,6 +213,71 @@
               }
             }
           },
+          "grid": {
+            "type": "object",
+            "description": "The component is a browse with columns, edited in the designer and written in the .prg.",
+            "required": ["styles", "command", "properties"],
+            "properties": {
+              "styles": { "type": "array", "items": { "enum": ["command", "lines", "arrays"] }, "description": "Ways of writing the columns; the first is the default. command: one command per column. lines: list clauses of the browse and a line for each other value. arrays: list clauses only, or commands when a column needs more." },
+              "command": { "type": "string", "description": "Command of a column: ADD COLUMN {col} TO XBROWSE {grid} {clauses}" },
+              "columnVar": { "type": "string", "description": "Variable that receives the column of a command. Default oCol." },
+              "column": { "type": "string", "description": "A column in the lines style: {grid}:aCols[ {n} ]" },
+              "includes": { "type": "array", "items": { "type": "string" } },
+              "data": {
+                "type": "array",
+                "description": "Kinds of data of the browse. Without it, the value of a column is its clause.",
+                "items": {
+                  "type": "object",
+                  "required": ["name", "clause", "value"],
+                  "properties": {
+                    "name": { "type": "string" },
+                    "label": { "type": "string" },
+                    "clause": { "type": "string", "description": "ARRAY {source}" },
+                    "value": { "type": "string", "description": "{source}[ {grid}:nArrayAt, {field} ]" },
+                    "onEdit": { "type": "string", "description": "Block that stores an edited value." },
+                    "declare": { "type": "string", "description": "Initial value of the source declared as LOCAL." }
+                  }
+                }
+              },
+              "arrays": {
+                "type": "object",
+                "description": "List clauses of the browse, by the name used in the \"array\" of the properties.",
+                "additionalProperties": {
+                  "type": "object",
+                  "required": ["clause"],
+                  "properties": { "clause": { "type": "string" }, "wrap": { "type": "boolean" }, "empty": { "type": "string" } }
+                }
+              },
+              "properties": {
+                "type": "array",
+                "description": "Values of a column, and how each one is written.",
+                "items": {
+                  "type": "object",
+                  "required": ["name"],
+                  "properties": {
+                    "name": { "type": "string" },
+                    "label": { "type": "string" },
+                    "group": { "type": "string" },
+                    "kind": { "type": "string" },
+                    "valueType": { "type": "string" },
+                    "values": { "type": "array", "items": { "type": "string" } },
+                    "description": { "type": "string" },
+                    "clause": { "type": "string", "description": "Words in the command of the column: SIZE {value}" },
+                    "code": { "description": "Line or lines about the column: {col}:lHide := .T.", "anyOf": [{ "type": "string" }, { "type": "array", "items": { "type": "string" } }] },
+                    "array": { "type": "string" },
+                    "gridFlag": { "type": "string" },
+                    "gridAfter": { "type": "string" },
+                    "preview": { "enum": ["field", "header", "width", "align", "picture", "foreColor", "backColor", "check", "options", "edit", "total", "hidden"] },
+                    "function": {
+                      "type": "object",
+                      "required": ["params", "value"],
+                      "properties": { "params": { "type": "string" }, "value": { "type": "string" }, "returns": { "type": "string" } }
+                    }
+                  }
+                }
+              }
+            }
+          },
           "label": {
             "type": "string",
             "description": "Text shown in the palette."
@@ -350,6 +415,9 @@
                   "type": "boolean",
                   "description": "With 'generateFrom': hide this generated clause."
                 },
+                "code": { "description": "Not a clause: line written after the command of the control: {grid}:nRowHeight := {value}", "anyOf": [{ "type": "string" }, { "type": "array", "items": { "type": "string" } }] },
+                "function": { "type": "object", "description": "The designer can create a function for the value.", "properties": { "params": { "type": "string" }, "value": { "type": "string" }, "returns": { "type": "string" } } },
+                "label": { "type": "string", "description": "Text shown in the panel. Default: the name." },
                 "excludeValues": {
                   "type": "array",
                   "items": {

@@ -1,3 +1,5 @@
+- **Designer** the columns of a browse can be added and edited on the screen. Before, the designer only had `FIELDS` and `HEADERS` as text, and everything else (width, alignment, picture, editing, combo box, colors, total) was written by hand in the `.prg`. Now each column is drawn, reordered and resized with the mouse, edited in the properties or in a table, imported from a SQL or JSON, written in the `.prg` and read back, keeping hand-written lines. While a column is resized, its width follows the mouse and the columns with the same width are shown. The generated code titles each grid, column and group of buttons and breaks each column command into lines, and a linked `.prg` without the designer region is reported in the status bar. `XBROWSE` is built in; a library describes its own browse with `grid`.
+
 ## [1.6.9](https://github.com/bruno-ns/harbour-xharbour-community/compare/v1.6.8...v1.6.9) (2026-12-28)
 
 
