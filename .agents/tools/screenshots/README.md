@@ -82,6 +82,7 @@ linked with a `dbg_lib.prg` that works with your compiler (see
 | :--- | :--- |
 | `run.mjs` | The command line above |
 | `record.mjs`, `scenes/motion.mjs` | The videos of the features |
+| `scenes/columns.mjs`, `scenes/panel.mjs` | Videos of the columns of a browse, of resizing and of the properties (part of `motion.mjs`). They start from a model of an empty screen, kept in the working folder, and use the clipboard of Windows (put back after) |
 | `config.mjs` | Settings and Windows ↔ WSL paths |
 | `vscode.mjs` | Isolated profile, start/stop/resize of the test VS Code, and the helpers of the scenes (`command`, `openFile`, `textRect`, `hoverText`, `waitRect`, `reset`, `shot`...) |
 | `designer.mjs` | Helpers for the screen designer (its page is a webview frame): `openDesigner`, `paletteAdd`, `setProp`, `dRect`... |

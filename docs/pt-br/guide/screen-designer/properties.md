@@ -49,6 +49,8 @@ Ao apagá-la:
 Os valores ficam no `.rc`, num comentário depois do controle (`// component: EXGET {"FIELD":"nome"}`),
 que o compilador de recursos ignora.
 
+![Preenchendo as propriedades de um controle: alinhamento, tamanho, variável e cláusulas](/motion/designer-panel.pt.gif)
+
 ## Abas (pastas)
 
 As pastas são o `FOLDEREX` do FiveWin e qualquer componente das suas bibliotecas cuja classe de janela

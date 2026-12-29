@@ -2,6 +2,8 @@
 
 A browse (`XBROWSE`, or a browse of your library) has its columns drawn and edited in the designer. The designer writes the commands of the columns in the `.prg` and reads them back, so you do not write `oBrw:aCols[ 3 ]:nDataStrAlign := AL_RIGHT` by hand.
 
+Below, the whole path: from the empty browse to the code. Each step of this page has its own animation.
+
 ## Adding columns
 
 1. Drop a **Browse (XBROWSE)** on the screen and select it.
@@ -11,12 +13,16 @@ A browse (`XBROWSE`, or a browse of your library) has its columns drawn and edit
 
 **Import** reads the names of a `SELECT` (also as written in a `.prg`, with `+ ;`), the keys of the first list of objects of a JSON sample, or names separated by commas. When the clipboard has none of these, it asks. A screen with a dataset in the tray also offers **From the dataset**.
 
+![Adding a browse and its columns, then generating the code](/motion/browse-columns.en.gif)
+
 ## Editing them
 
 - **In the drawing:** click a header to select the column, drag it to reorder, drag its right edge to change the width. While you drag, the width in pixels follows the mouse, and the other columns with the same width are named and outlined.
 - **In the properties panel:** title, field, width, alignment, picture, editing, options of a combo box (one `value = text` per line), colors, font, images, footer total.
 - **Edit columns...:** all the columns in one table.
 - **ƒ:** creates an empty `STATIC FUNCTION` in the `.prg` for a validation or event and calls it.
+
+![Resizing and moving columns, their properties, combo options and the table of columns](/motion/browse-columns-edit.en.gif)
 
 ## The code
 
@@ -30,6 +36,8 @@ Each browse chooses its **Code style**:
 ## Changes written in the .prg
 
 Saving the `.prg` brings the columns back to the screen. A line about a column that the designer does not know (`oCol:nDataLines := 2`) is kept with that column and written again. Only the code between `// designer:begin` and `// designer:end` is read: browses written by hand elsewhere are never changed.
+
+![An editable column, a validation function, a title changed in the .prg and the two code styles](/motion/browse-columns-code.en.gif)
 
 ## When it does not work
 

@@ -72,6 +72,12 @@ Draw the dialogs of `.rc` files with the mouse; the designer writes the `.rc` an
 
 ![Visual screen designer: demonstration](https://raw.githubusercontent.com/bruno-ns/harbour-xharbour-community/main/docs/public/motion/designer.en.gif)
 
+### Columns of a browse
+
+Add the columns of an `XBROWSE` (or of the browse of your library) on the screen: one by one or from a `SELECT`, resize and reorder them with the mouse, set each property and let the designer write the code. — [Columns of a browse](https://brunons.is-a.dev/harbour-xharbour-community/guide/screen-designer/columns)
+
+![Columns of a browse: demonstration](https://raw.githubusercontent.com/bruno-ns/harbour-xharbour-community/main/docs/public/motion/browse-columns.en.gif)
+
 ### Compile with tasks
 
 Ready-to-use tasks for `harbour` and `hbmk2`, with the errors sent to the Problems panel. — [Compiling with tasks](https://brunons.is-a.dev/harbour-xharbour-community/guide/tasks)

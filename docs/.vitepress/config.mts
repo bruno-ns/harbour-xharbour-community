@@ -182,6 +182,7 @@ const sections: Record<"guide" | "designer" | "reference" | "contributing", stri
     "guide/screen-designer/",
     "guide/screen-designer/drawing",
     "guide/screen-designer/properties",
+    "guide/screen-designer/columns",
     "guide/screen-designer/code",
     "guide/screen-designer/libraries",
     "guide/screen-designer/your-first-component",

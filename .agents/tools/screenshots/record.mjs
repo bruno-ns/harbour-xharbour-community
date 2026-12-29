@@ -1,7 +1,9 @@
 // Videos of the features for the README (Marketplace) and the site. Drives the running test VS Code
 // through puppeteer, records each scene once and writes, in out/motion:
 //   <name>.en.mp4 and <name>.pt.mp4   subtitled videos
-//   <name>.en.gif                     what the README shows (the Marketplace does not play <video>)
+//   <name>.en.gif                     what the README shows (the Marketplace does not play <video>);
+//                                     a scene with `gifLangs` writes other languages too, and one with
+//                                     `lightGif` a smaller file, made from its MP4
 //   <name>.card.jpg                   the image of the feature, with a play button
 //
 //   node run.mjs start                      keep the test VS Code running
@@ -11,6 +13,7 @@
 //   node record.mjs all                     record every scene and join them into presentation
 //   node record.mjs join                    only join the scenes already recorded
 //   node record.mjs pace <name...|all>      fit the timing of recorded scenes again, without recording
+//   node record.mjs gif <name...>           make the GIFs again from the MP4s, without recording
 //   node record.mjs publish                 copy the results to docs/public/motion
 //
 import fs from 'fs';
@@ -30,6 +33,8 @@ const OUT = path.join(cfg.outDir, 'motion');
 const SIZE = { width: 1280, height: 800 };
 const FPS = 15;
 const GIF_WIDTH = 960;
+/** Long scenes of the designer: still readable, and about a third of the size. */
+const LIGHT_GIF = { width: 800, fps: 6, colors: 64 };
 const LANGS = ['en', 'pt'];
 const file = (name) => path.join(OUT, name);
 
@@ -100,6 +105,17 @@ function toGif(webm, gif, captions, lang) {
   fs.rmSync(assPath, { force: true });
 }
 
+/**
+ * Smaller GIF, from the MP4 of the same language (captions already burned in): the compression of
+ * the video removes noise between frames, so less of each frame changes.
+ */
+function toLightGif(mp4, gif) {
+  const { width, fps, colors } = LIGHT_GIF;
+  ffmpeg(['-i', mp4, '-filter_complex',
+    `fps=${fps},scale=${width}:-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=${colors}:stats_mode=diff[p];[b][p]paletteuse=dither=none:diff_mode=rectangle`,
+    gif]);
+}
+
 /** The image of a feature: a frame of its video with its title and a play button. */
 async function card(png, jpg, title) {
   const browser = await puppeteer.connect({ browserURL: cfg.chromeUrl, defaultViewport: null });
@@ -115,6 +131,9 @@ async function card(png, jpg, title) {
   await page.close();
   browser.disconnect();
 }
+
+/** Languages of the GIFs of a scene: English (the README), and those a page of the site shows. */
+const gifLangs = (name) => motionScenes[name].gifLangs ?? ['en'];
 
 /** Records one scene by polling Page.captureScreenshot into a temp folder of PNG frames,
  * then composing them into a WebM at the scene's end. A self-scheduling setTimeout guards
@@ -241,7 +260,10 @@ async function encode(name) {
   const paced = file(`${name}.paced.mp4`);
   ffmpeg(['-framerate', String(FPS), '-i', path.join(dir, 'out%06d.jpg'), '-c:v', 'libx264', '-qp', '0', '-pix_fmt', 'yuv420p', paced]);
   for (const lang of LANGS) toMp4(paced, file(`${name}.${lang}.mp4`), plan.captions, lang);
-  toGif(paced, file(`${name}.en.gif`), plan.captions, 'en');
+  for (const lang of gifLangs(name)) {
+    if (motionScenes[name].lightGif) toLightGif(file(`${name}.${lang}.mp4`), file(`${name}.${lang}.gif`));
+    else toGif(paced, file(`${name}.${lang}.gif`), plan.captions, lang);
+  }
   fs.rmSync(dir, { recursive: true, force: true });
   fs.rmSync(paced);
   return plan.frames.length / FPS;
@@ -286,7 +308,7 @@ function publish() {
   const dir = path.join(REPO, 'docs', 'public', 'motion');
   fs.rmSync(dir, { recursive: true, force: true });
   fs.mkdirSync(dir, { recursive: true });
-  const names = Object.keys(motionScenes).flatMap((n) => [`${n}.en.mp4`, `${n}.en.gif`, `${n}.card.jpg`]);
+  const names = Object.keys(motionScenes).flatMap((n) => [`${n}.en.mp4`, ...gifLangs(n).map((lang) => `${n}.${lang}.gif`), `${n}.card.jpg`]);
   for (const lang of LANGS) names.push(`presentation.${lang}.mp4`, `presentation.${lang}.poster.jpg`);
   for (const n of names) fs.copyFileSync(file(n), path.join(dir, n));
   console.log(`${names.length} files in ${dir}`);
@@ -299,6 +321,8 @@ function prepare() {
   Object.assign(value, {
     'editor.fontSize': 18,
     'editor.stickyScroll.enabled': false,
+    // a blinking cursor is a change in every other frame of the GIF
+    'editor.cursorBlinking': 'solid',
     'files.exclude': { build: true },
     'debug.toolBarLocation': 'floating',
     'task.saveBeforeRun': 'never',
@@ -316,6 +340,13 @@ switch (cmd) {
   case 'join': join(); break;
   case 'pace':
     for (const name of rest[0] === 'all' ? Object.keys(motionScenes) : rest) console.log(`paced  ${name} (${(await encode(name)).toFixed(1)}s)`);
+    break;
+  case 'gif':
+    for (const name of rest) {
+      if (!motionScenes[name]?.lightGif) throw new Error(`${name}: only a scene with lightGif (others: node record.mjs pace)`);
+      for (const lang of gifLangs(name)) toLightGif(file(`${name}.${lang}.mp4`), file(`${name}.${lang}.gif`));
+      console.log(`gif    ${name}`);
+    }
     break;
   case 'publish': publish(); break;
   default:

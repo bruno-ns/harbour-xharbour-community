@@ -147,6 +147,8 @@ cuenta como parte del campo.
 El modo y la unidad valen para todas las pantallas, en las configuraciones `harbour.designer.measurements`
 (`drag`, `selected`, `alt`, `off`) y `harbour.designer.measurementUnit` (`pixels`, `dialog`).
 
+![Cambiar el tamaño de los controles con los tiradores, con las distancias a los vecinos](/motion/designer-resize.en.gif)
+
 ## Orden de tabulación
 
 El orden en que <kbd>Tab</kbd> y <kbd>Enter</kbd> pasan por los campos es el orden de los controles del

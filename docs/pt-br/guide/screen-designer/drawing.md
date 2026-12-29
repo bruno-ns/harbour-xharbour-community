@@ -146,6 +146,8 @@ campos estão com o mesmo espaço. O rótulo que um componente desenha ao lado d
 O modo e a unidade valem para todas as telas, nas configurações `harbour.designer.measurements`
 (`drag`, `selected`, `alt`, `off`) e `harbour.designer.measurementUnit` (`pixels`, `dialog`).
 
+![Redimensionando controles pelas alças, com as distâncias até os vizinhos](/motion/designer-resize.pt.gif)
+
 ## Ordem de tabulação
 
 A ordem em que <kbd>Tab</kbd> e <kbd>Enter</kbd> passam pelos campos é a ordem dos controles do diálogo

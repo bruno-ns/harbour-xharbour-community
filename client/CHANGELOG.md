@@ -8,6 +8,7 @@
 - **Designer** code of the columns: one command per column, column lines or list clauses, according to the browse. What is changed by hand in the `.prg` is read back into the screen, and lines the designer does not know are kept.
 - **Designer** clearer generated code: a title for each grid with columns, each column and each group of buttons, and one clause or group of clauses per line. A region written in the old layout is rewritten when the screen is saved.
 - **Designer** a `.prg` linked to a `.rc` without the designer region is now reported in the status bar, instead of being skipped silently.
+- **Docs** animations of the columns of a browse (in the README and step by step in its page), of resizing controls and of the properties panel. The page of the columns is now in the menu of the site.
 
 ## [1.6.9](https://github.com/bruno-ns/harbour-xharbour-community/compare/v1.6.8...v1.6.9) (2026-12-28)
 

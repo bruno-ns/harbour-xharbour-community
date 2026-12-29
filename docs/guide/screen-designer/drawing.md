@@ -171,6 +171,8 @@ The buttons show their key in the tooltip.
 
 The search boxes of **Components** and **Properties** have a **×** button that clears them.
 
+![Resizing controls with the handles, with the distances to the neighbours](/motion/designer-resize.en.gif)
+
 ## Tab order
 
 The order in which <kbd>Tab</kbd> and <kbd>Enter</kbd> move the focus is the order of the
