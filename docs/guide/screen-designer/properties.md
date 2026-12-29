@@ -50,6 +50,8 @@ to use it. Emptying it:
 The values are kept in the `.rc`, in a comment after the control
 (`// component: EXGET {"FIELD":"nome"}`), which the resource compiler ignores.
 
+![Filling in the properties of a control: alignment, size, variable and clauses](/motion/designer-panel.en.gif)
+
 ## Tabs (folders)
 
 Folders are the `FOLDEREX` of FiveWin and any component of your libraries whose Windows class is

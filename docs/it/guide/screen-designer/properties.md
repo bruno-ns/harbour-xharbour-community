@@ -48,6 +48,8 @@ Svuotandola:
 I valori sono salvati nel `.rc`, in un commento dopo il controllo (`// component: EXGET {"FIELD":"nome"}`),
 che il compilatore di risorse ignora.
 
+![Compilare le proprietà di un controllo: allineamento, dimensione, variabile e clausole](/motion/designer-panel.en.gif)
+
 ## Schede (cartelle)
 
 Le cartelle sono il `FOLDEREX` di FiveWin e qualsiasi componente delle tue librerie la cui classe di

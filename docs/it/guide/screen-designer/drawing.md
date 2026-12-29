@@ -147,6 +147,8 @@ clausola `LABEL`) conta come parte del campo.
 La modalità e l'unità valgono per tutte le schermate, nelle impostazioni `harbour.designer.measurements`
 (`drag`, `selected`, `alt`, `off`) e `harbour.designer.measurementUnit` (`pixels`, `dialog`).
 
+![Ridimensionare i controlli con le maniglie, con le distanze dai vicini](/motion/designer-resize.en.gif)
+
 ## Ordine di tabulazione
 
 L'ordine in cui <kbd>Tab</kbd> e <kbd>Invio</kbd> passano tra i campi è l'ordine dei controlli del dialogo

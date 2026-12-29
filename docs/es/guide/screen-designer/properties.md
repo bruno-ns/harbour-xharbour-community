@@ -49,6 +49,8 @@ usarlo. Al vaciarla:
 Los valores se guardan en el `.rc`, en un comentario después del control
 (`// component: EXGET {"FIELD":"nombre"}`), que el compilador de recursos ignora.
 
+![Rellenar las propiedades de un control: alineación, tamaño, variable y cláusulas](/motion/designer-panel.en.gif)
+
 ## Pestañas (carpetas)
 
 Las carpetas son el `FOLDEREX` de FiveWin y cualquier componente de tus bibliotecas cuya clase de ventana

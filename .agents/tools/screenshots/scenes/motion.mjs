@@ -8,6 +8,8 @@ import path from 'path';
 import { cfg, toLocal } from '../config.mjs';
 import { openFile, sleep, keys, command, rect, textRect, clickText, hoverText, waitRect, escape, hidePanel } from '../vscode.mjs';
 import { openDesigner, paletteAdd, setProp } from '../designer.mjs';
+import { scenes as columnScenes } from './columns.mjs';
+import { scenes as panelScenes } from './panel.mjs';
 
 const project = (...p) => path.join(toLocal(cfg.workDir), 'project', ...p);
 const type = async (page, text) => { await page.keyboard.type(text, { delay: 70 }); await sleep(400); };
@@ -301,6 +303,9 @@ export const scenes = {
       await sleep(2000);
     },
   },
+
+  ...columnScenes,
+  ...panelScenes,
 
   tasks: {
     title: 'Compile with tasks',

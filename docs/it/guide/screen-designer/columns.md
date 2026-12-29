@@ -2,6 +2,8 @@
 
 Una griglia (`XBROWSE`, o quella della sua libreria) ha le colonne disegnate e modificate nel designer. Il designer scrive i comandi delle colonne nel `.prg` e li rilegge, così non serve scrivere `oBrw:aCols[ 3 ]:nDataStrAlign := AL_RIGHT` a mano.
 
+Sotto, il percorso completo: dalla griglia vuota al codice. Ogni passo di questa pagina ha la sua animazione.
+
 ## Aggiungere colonne
 
 1. Metti una **griglia (XBROWSE)** nella schermata e selezionala.
@@ -11,12 +13,16 @@ Una griglia (`XBROWSE`, o quella della sua libreria) ha le colonne disegnate e m
 
 **Importa** legge i nomi di una `SELECT` (anche come scritta in un `.prg`, con `+ ;`), le chiavi del primo elenco di oggetti di un JSON di esempio, o nomi separati da virgole. Se gli appunti non hanno nulla di questo, lo chiede. Una schermata con un dataset nel vassoio offre anche **Dal dataset**.
 
+![Aggiungere una griglia e le colonne e generare il codice](/motion/browse-columns.en.gif)
+
 ## Modificarle
 
 - **Nel disegno:** clicca un titolo per selezionare la colonna, trascinalo per riordinare, trascina il bordo destro per cambiare la larghezza. Durante il trascinamento la larghezza in pixel segue il mouse, e le altre colonne con la stessa larghezza vengono indicate ed evidenziate.
 - **Nel pannello delle proprietà:** titolo, campo, larghezza, allineamento, maschera, modifica, opzioni del combo (una `valore = testo` per riga), colori, carattere, immagini, somma nel piè di pagina.
 - **Modifica colonne...:** tutte le colonne in una tabella.
 - **ƒ:** crea una `STATIC FUNCTION` vuota nel `.prg` per una validazione o un evento e la chiama.
+
+![Ridimensionare e spostare le colonne, le proprietà, le opzioni di un combo e la tabella delle colonne](/motion/browse-columns-edit.en.gif)
 
 ## Il codice
 
@@ -30,6 +36,8 @@ Ogni griglia sceglie il suo **Stile del codice**:
 ## Modifiche scritte nel .prg
 
 Salvando il `.prg` le colonne tornano nella schermata. Una riga su una colonna che il designer non conosce (`oCol:nDataLines := 2`) resta con quella colonna e viene riscritta. Si legge solo il codice tra `// designer:begin` e `// designer:end`: le griglie scritte a mano altrove non vengono mai modificate.
+
+![Una colonna modificabile, una funzione di validazione, un titolo cambiato nel .prg e i due stili di codice](/motion/browse-columns-code.en.gif)
 
 ## Quando non funziona
 

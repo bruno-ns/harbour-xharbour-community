@@ -2,6 +2,8 @@
 
 Uma grade (`XBROWSE`, ou uma grade da sua biblioteca) tem as colunas desenhadas e editadas no editor de telas. O editor escreve os comandos das colunas no `.prg` e os lê de volta, então você não precisa escrever `oBrw:aCols[ 3 ]:nDataStrAlign := AL_RIGHT` à mão.
 
+Abaixo, o caminho completo: da grade vazia até o código. Cada etapa desta página tem a sua animação.
+
 ## Adicionando colunas
 
 1. Coloque uma **grade (XBROWSE)** na tela e selecione.
@@ -11,12 +13,16 @@ Uma grade (`XBROWSE`, ou uma grade da sua biblioteca) tem as colunas desenhadas 
 
 O **Importar** lê os nomes de um `SELECT` (também como escrito num `.prg`, com `+ ;`), as chaves da primeira lista de objetos de um JSON de exemplo, ou nomes separados por vírgula. Se a área de transferência não tiver nada disso, ele pergunta. Uma tela com dataset na bandeja oferece também **Do dataset**.
 
+![Adicionando uma grade e as colunas, e gerando o código](/motion/browse-columns.pt.gif)
+
 ## Editando
 
 - **No desenho:** clique no título para selecionar a coluna, arraste para reordenar, arraste a borda direita para mudar a largura. Durante o arraste, a largura em pixels acompanha o mouse, e as outras colunas com a mesma largura são indicadas e contornadas.
 - **No painel de propriedades:** título, campo, largura, alinhamento, máscara, edição, opções do combo (uma `valor = texto` por linha), cores, fonte, imagens, soma no rodapé.
 - **Editar colunas...:** todas as colunas numa tabela.
 - **ƒ:** cria uma `STATIC FUNCTION` vazia no `.prg` para uma validação ou evento e a chama.
+
+![Redimensionando e movendo colunas, propriedades, opções de combo e a tabela de colunas](/motion/browse-columns-edit.pt.gif)
 
 ## O código
 
@@ -30,6 +36,8 @@ Cada grade escolhe o **Estilo do código**:
 ## Mudanças escritas no .prg
 
 Ao salvar o `.prg`, as colunas voltam para a tela. Uma linha sobre uma coluna que o editor não conhece (`oCol:nDataLines := 2`) fica guardada com a coluna e é escrita de novo. Só o código entre `// designer:begin` e `// designer:end` é lido: grades escritas à mão em outros lugares nunca são alteradas.
+
+![Uma coluna editável, uma função de validação, um título alterado no .prg e os dois estilos de código](/motion/browse-columns-code.pt.gif)
 
 ## Quando não funciona
 
