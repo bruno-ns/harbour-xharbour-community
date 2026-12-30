@@ -5,11 +5,10 @@ add one when you find a problem you will not fix now.
 
 ## Debugger
 
-- **Recursion in the error handler** (Harbour only): `ErrorBlockCode` of `test/dbg_lib.prg` calls the
-  current `userErrorBlock`, not the block that wrapper replaced. A user block that calls the previous
-  one, which is a wrapper of the debugger, calls itself until the program crashes.
-- **Slow multithreaded debugging**: `CheckSocket` calls `hb_inetDataReady` on every executed line of
-  every thread.
+- **Cost per line while connected** (about 10 to 20 µs, measured with xHarbour): every line reads the
+  socket and tests the breakpoints. Skipping both while no breakpoint is set made it about 1.8 times
+  faster, and nothing once there is one, so it was not done. With multithreaded Harbour programs
+  every thread pays it.
 - Thread ids shown by the debugger are the order of connection, not `hb_threadID()`.
 
 ## Screen designer

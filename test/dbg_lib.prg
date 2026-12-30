@@ -147,12 +147,19 @@ static procedure CheckSocket(lStopSent)
               " connected=" + iif(empty(t_oDebugInfo['socket']),"N","Y"), .T.)
    endif
 #endif
+   // Once the attempts of the start are spent, look for a server only once a
+   // second (an editor may attach later): trying on every line made a program
+   // that runs with no editor many times slower.
+   if empty(t_oDebugInfo['socket']) .and. t_oDebugInfo['timeCheckForDebug']>=14 .and. ;
+         abs(seconds()-t_oDebugInfo['lastConnectTry'])<1
+      return
+   endif
    // if no server then search it.
-   // 140+130+120+110+100+90+80+70+60+50+40+30+20+10=1050 wait 1sec at start, then 0
+   // 140+130+120+110+100+90+80+70+60+50+40+30+20+10=1050 wait 1sec at start, then 20ms
    do while (empty(t_oDebugInfo['socket']) .and. t_oDebugInfo['timeCheckForDebug']<=14)
       //? "try to connect to debug server",t_oDebugInfo['timeCheckForDebug'], seconds()," timeout:",140-t_oDebugInfo['timeCheckForDebug']*10
       hb_inetInit()
-      t_oDebugInfo['socket'] := hb_inetCreate(140-t_oDebugInfo['timeCheckForDebug']*10)
+      t_oDebugInfo['socket'] := hb_inetCreate(max(140-t_oDebugInfo['timeCheckForDebug']*10,20))
       hb_inetConnect("127.0.0.1",DBG_PORT,t_oDebugInfo['socket'])
       if hb_inetErrorCode(t_oDebugInfo['socket']) <> 0
          //? "failed"         // no server found
@@ -199,6 +206,7 @@ static procedure CheckSocket(lStopSent)
       SockLog("NO-SERVER retry=" + ;
               alltrim(str(t_oDebugInfo['timeCheckForDebug'])), .T.)
       t_oDebugInfo['timeCheckForDebug']-=1
+      t_oDebugInfo['lastConnectTry'] := seconds()
       return
    endif
    do while .T.
@@ -1553,7 +1561,8 @@ PROCEDURE __dbgEntry( nMode, uParam1, uParam2, uParam3 )
                'error' => nil, ;
                'inError' => .F., ;
                '__dbgEntryLevel' => 0, ;
-               'timeCheckForDebug' => 0 ;
+               'timeCheckForDebug' => 0, ;
+               'lastConnectTry' => 0 ;
             }
             __DEBUGITEM(t_oDebugInfo)
             #ifdef SAVEMODULES
