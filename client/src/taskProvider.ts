@@ -183,27 +183,18 @@ class HRBTask implements vscode.TaskProvider {
 const myTerminals: Record<string, HBMK2Terminal | undefined> = {};
 
 function getTerminalFn(task: vscode.Task): () => HBMK2Terminal {
-  if (!(task.name in myTerminals)) {
-    myTerminals[task.name] = undefined;
-  }
+  // A terminal keeps the environment it was created with, and tasks of one file
+  // have the same name: only tasks asking for the same environment share it.
+  const settings = platformSettings(
+    task.definition as unknown as TaskDefinitionLike,
+    process.platform,
+  );
+  const key = JSON.stringify([task.name, settings]);
   return () => {
-    if (!myTerminals[task.name])
-      myTerminals[task.name] = new HBMK2Terminal(task);
-    const taskBatch = platformSettings(
-      task.definition as unknown as TaskDefinitionLike,
-      process.platform,
-    ).setupBatch;
-    const existing = myTerminals[task.name];
-    if (
-      existing &&
-      (existing.batch || taskBatch) &&
-      taskBatch !== existing.batch
-    ) {
-      myTerminals[task.name] = new HBMK2Terminal(task);
-    }
-    const ret = myTerminals[task.name]!;
-    ret.append(task);
-    return ret;
+    const terminal =
+      myTerminals[key] ?? (myTerminals[key] = new HBMK2Terminal(task, key));
+    terminal.append(task);
+    return terminal;
   };
 }
 
@@ -231,7 +222,8 @@ interface TaskDefinitionLike extends TaskEnvDefinition {
 }
 
 class HBMK2Terminal implements vscode.Pseudoterminal {
-  name: string;
+  key: string;
+  opened: boolean;
   write: (data: string) => void;
   closeEvt: (exitCode?: number) => void;
   tasks: vscode.Task[];
@@ -244,9 +236,9 @@ class HBMK2Terminal implements vscode.Pseudoterminal {
   private writeEmitter = new vscode.EventEmitter<string>();
   private closeEmitter = new vscode.EventEmitter<number | void>();
 
-  constructor(task: vscode.Task) {
-    this.name = task.name;
-    myTerminals[task.name] = this;
+  constructor(task: vscode.Task, key: string) {
+    this.key = key;
+    this.opened = false;
     this.write = () => {};
     this.closeEvt = () => {};
     this.tasks = [];
@@ -291,7 +283,9 @@ class HBMK2Terminal implements vscode.Pseudoterminal {
       for (const message of messages) this.write(message + "\r\n");
       this.env = env;
       this.settingUp = false;
-      this.start();
+      // before open() nothing hears the terminal, and open() starts the task:
+      // starting here too would close it while hbmk2 is still running
+      if (this.opened) this.start();
     });
   }
 
@@ -304,6 +298,7 @@ class HBMK2Terminal implements vscode.Pseudoterminal {
     return this.closeEmitter.event(fn);
   }
   open(): void {
+    this.opened = true;
     this.start();
   }
   append(t: vscode.Task): void {
@@ -311,7 +306,7 @@ class HBMK2Terminal implements vscode.Pseudoterminal {
   }
   close(): void {
     if (this.p) this.p.kill();
-    myTerminals[this.name] = undefined;
+    myTerminals[this.key] = undefined;
   }
   start(): void {
     if (this.unableToStart) {

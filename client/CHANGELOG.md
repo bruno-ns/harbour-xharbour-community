@@ -1,5 +1,6 @@
 # 1.6.10
 
+- **Tasks** fix: two `HBMK2` tasks of the same file shared a terminal, so the second one ran with the `env` of the first; and a `setupBatch` that ended before the terminal opened made the task be reported as finished while `hbmk2` was still running. A terminal is now shared only by tasks asking for the same environment, and the build starts once it is open.
 - **Tasks** fix: the `env` of the `windows`, `linux` and `osx` sections of an `HBMK2` task was never applied.
 - **Tasks** fix: `setupBatch` did not work. On Linux and macOS the generated script was invalid and ran the setup in another shell, so its variables were lost; on Windows the `.bat` could not be started by the Node of current VS Code; `options.env` was discarded after it; and the names of the variables were changed to upper case on every system. The script now runs in a temporary folder.
 
