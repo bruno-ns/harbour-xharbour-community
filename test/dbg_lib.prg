@@ -1448,6 +1448,12 @@ STATIC PROCEDURE SetErrorType( nType )
    __DEBUGITEM(t_oDebugInfo)
 return
 
+// Each wrapper keeps the block it replaced. Reading "the block of the
+// application" from the debugger's state instead made a block that calls the
+// previous one, a wrapper too, call itself until the program crashed.
+STATIC FUNCTION WrapErrorBlock( bUser )
+return {| e | ErrorBlockCode( e, bUser ) }
+
 // The value an error block returns is the recovery value: for a retryable or
 // substitutable error the runtime resumes with it, and for the rest the app's
 // own handler decides what happens next. This wrapper stands in for the app's
@@ -1456,27 +1462,36 @@ return
 // unhandled one. In a worker thread that quits the thread (the process itself
 // survives), so the connection drops and the debugger reports a thread that
 // only died because it was being debugged. See #50.
-STATIC FUNCTION ErrorBlockCode( e )
+STATIC FUNCTION ErrorBlockCode( e, bUser )
    LOCAL t_oDebugInfo := __DEBUGITEM()
    if t_oDebugInfo["inError"]
       return nil
    endif
+   // a block of the application that calls the previous one reaches a second
+   // wrapper with the same error: the debugger has already stopped for it
+   if valtype(t_oDebugInfo['reportedError'])=="O" .and. t_oDebugInfo['reportedError']==e
+      if !empty(bUser)
+         return eval(bUser, e)
+      endif
+      return nil
+   endif
    //? "error with ",t_oDebugInfo["errorType"]
    if t_oDebugInfo["errorType"]==0 // 0 is no stop on error
-      if !empty(t_oDebugInfo['userErrorBlock'])
-         return eval(t_oDebugInfo['userErrorBlock'], e)
+      if !empty(bUser)
+         return eval(bUser, e)
       endif
       return nil
    endif
    if t_oDebugInfo["errorType"]==1 .and. IsBegSeq() // 1 is no stop on error in sequence
-      if !empty(t_oDebugInfo['userErrorBlock'])
-         return eval(t_oDebugInfo['userErrorBlock'], e)
+      if !empty(bUser)
+         return eval(bUser, e)
       endif
       return nil
    endif
    t_oDebugInfo['__dbgEntryLevel'] := __dbgProcLevel()
    if !empty(t_oDebugInfo['socket'])
       t_oDebugInfo["error"] := e
+      t_oDebugInfo['reportedError'] := e
       t_oDebugInfo["inError"] := .T.
       t_oDebugInfo['lRunning'] := .F.
       //? "StopRun on error"
@@ -1485,8 +1500,8 @@ STATIC FUNCTION ErrorBlockCode( e )
       CheckSocket(.T.)
    endif
    t_oDebugInfo := __DEBUGITEM()
-   if !empty(t_oDebugInfo['userErrorBlock'])
-      return eval(t_oDebugInfo['userErrorBlock'], e)
+   if !empty(bUser)
+      return eval(bUser, e)
    endif
 return nil
 
@@ -1544,10 +1559,10 @@ PROCEDURE __dbgEntry( nMode, uParam1, uParam2, uParam3 )
                'bInitGlobals' =>  .F., ;
                'bInitLines' =>  .F., ;
                'errorBlock' => nil, ;
-               'userErrorBlock' => nil, ;
                'errorType' => 1, ;
                'errorBlockHistory' => {}, ;
                'error' => nil, ;
+               'reportedError' => nil, ;
                'inError' => .F., ;
                '__dbgEntryLevel' => 0, ;
                'timeCheckForDebug' => 0 ;
@@ -1692,12 +1707,10 @@ PROCEDURE __dbgEntry( nMode, uParam1, uParam2, uParam3 )
                i:=aScan(t_oDebugInfo['errorBlockHistory'], {|x| x[1]==tmp })
                if i>0 // it is an old one!
                   //? "OLD:" + alltrim(str(i))
-                  t_oDebugInfo['userErrorBlock'] := t_oDebugInfo['errorBlockHistory',i,2]
                   t_oDebugInfo['errorBlock'] :=  t_oDebugInfo['errorBlockHistory',i,1]
                else
                   //? "NEW:" + alltrim(str(i))
-                  t_oDebugInfo['userErrorBlock'] := tmp
-                  t_oDebugInfo['errorBlock'] :=  {| e | ErrorBlockCode( e ) }
+                  t_oDebugInfo['errorBlock'] := WrapErrorBlock( tmp )
                   aAdd(t_oDebugInfo['errorBlockHistory'],{t_oDebugInfo['errorBlock'], tmp })
                endif
                __DEBUGITEM(t_oDebugInfo)
