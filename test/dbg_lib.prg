@@ -147,12 +147,19 @@ static procedure CheckSocket(lStopSent)
               " connected=" + iif(empty(t_oDebugInfo['socket']),"N","Y"), .T.)
    endif
 #endif
+   // Once the attempts of the start are spent, look for a server only once a
+   // second (an editor may attach later): trying on every line made a program
+   // that runs with no editor many times slower.
+   if empty(t_oDebugInfo['socket']) .and. t_oDebugInfo['timeCheckForDebug']>=14 .and. ;
+         abs(seconds()-t_oDebugInfo['lastConnectTry'])<1
+      return
+   endif
    // if no server then search it.
-   // 140+130+120+110+100+90+80+70+60+50+40+30+20+10=1050 wait 1sec at start, then 0
+   // 140+130+120+110+100+90+80+70+60+50+40+30+20+10=1050 wait 1sec at start, then 20ms
    do while (empty(t_oDebugInfo['socket']) .and. t_oDebugInfo['timeCheckForDebug']<=14)
       //? "try to connect to debug server",t_oDebugInfo['timeCheckForDebug'], seconds()," timeout:",140-t_oDebugInfo['timeCheckForDebug']*10
       hb_inetInit()
-      t_oDebugInfo['socket'] := hb_inetCreate(140-t_oDebugInfo['timeCheckForDebug']*10)
+      t_oDebugInfo['socket'] := hb_inetCreate(max(140-t_oDebugInfo['timeCheckForDebug']*10,20))
       hb_inetConnect("127.0.0.1",DBG_PORT,t_oDebugInfo['socket'])
       if hb_inetErrorCode(t_oDebugInfo['socket']) <> 0
          //? "failed"         // no server found
@@ -189,6 +196,14 @@ static procedure CheckSocket(lStopSent)
       else
          SockLog("CONNECTED")
          lJustConnected := .T.
+#ifndef __XHARBOUR__
+         // so the editor can name the thread as the program knows it. A line
+         // of its own, after the handshake: an editor that expects only the
+         // two lines of it keeps working. 0 in a single thread program.
+         if hb_threadID() > 0
+            hb_inetSend(t_oDebugInfo['socket'],"THREADID:"+alltrim(str(hb_threadID()))+CRLF)
+         endif
+#endif
       endif
    end do
    if empty(t_oDebugInfo['socket'])
@@ -199,6 +214,7 @@ static procedure CheckSocket(lStopSent)
       SockLog("NO-SERVER retry=" + ;
               alltrim(str(t_oDebugInfo['timeCheckForDebug'])), .T.)
       t_oDebugInfo['timeCheckForDebug']-=1
+      t_oDebugInfo['lastConnectTry'] := seconds()
       return
    endif
    do while .T.
@@ -281,7 +297,10 @@ static procedure CheckSocket(lStopSent)
                   END_COM
                COMMAND "EXIT" // go to callee procedure
                   t_oDebugInfo['lRunning'] := .T.
-                  t_oDebugInfo['maxLevel'] := -1
+                  // like NEXT, with the caller as the deepest level to stop
+                  // at. Counting the functions that end does not work: one
+                  // left through a BREAK is never reported as ended.
+                  t_oDebugInfo['maxLevel'] := t_oDebugInfo['__dbgEntryLevel'] - 1
                   t_oDebugInfo['inError'] := .F. // If it was on error, now it doesn't
                   lNeedExit := .T.
                   END_COM
@@ -1565,13 +1584,25 @@ PROCEDURE __dbgEntry( nMode, uParam1, uParam2, uParam3 )
                'reportedError' => nil, ;
                'inError' => .F., ;
                '__dbgEntryLevel' => 0, ;
-               'timeCheckForDebug' => 0 ;
+               'timeCheckForDebug' => 0, ;
+               'lastConnectTry' => 0 ;
             }
             __DEBUGITEM(t_oDebugInfo)
             #ifdef SAVEMODULES
                ferase("modules.dbg")
                fclose(fcreate("modules.dbg"))
             #endif
+         endif
+
+         // "file.prg:", with no function name, tells that the source file
+         // changed inside the running function (an #include in its body): the
+         // frame is the same one, with its name, locals and statics.
+         if right(uParam1,1)==":"
+            tmp := ATail(t_oDebugInfo['aStack'])
+            if !empty(tmp)
+               tmp[HB_DBG_CS_MODULE] := left(uParam1,len(uParam1)-1)
+            endif
+            exit
          endif
 
          i := rat(":",uParam1)
@@ -1624,9 +1655,6 @@ PROCEDURE __dbgEntry( nMode, uParam1, uParam2, uParam3 )
          if lAdd
             DropFrames(t_oDebugInfo['aStack'], tmp[HB_DBG_CS_LEVEL])
             aAdd(t_oDebugInfo['aStack'], tmp)
-            if .not. empty(t_oDebugInfo['maxLevel']) .and. t_oDebugInfo['maxLevel']<0
-               t_oDebugInfo['maxLevel']-=1
-            endif
          endif
          exit
       case HB_DBG_LOCALNAME
@@ -1663,14 +1691,6 @@ PROCEDURE __dbgEntry( nMode, uParam1, uParam2, uParam3 )
          //uParam1 := __GETLASTRETURN(12)
          //? "EndPROC", uParam1, uParam2, uParam3, valtype(uParam1), valtype(uParam2), valtype(uParam3)
          //? "EndPROC",procName(1),t_oDebugInfo['maxLevel'], t_oDebugInfo['__dbgEntryLevel'], __dbgProcLevel()
-         if .not. empty(t_oDebugInfo['maxLevel'])  .and. t_oDebugInfo['maxLevel']<0
-            t_oDebugInfo['maxLevel']+=1
-            if t_oDebugInfo['maxLevel']==0
-               //? "stopped for OUT"
-               t_oDebugInfo['lRunning']:=.F.
-               t_oDebugInfo['maxLevel']:=nil
-            endif
-         endif
          DropFrames(t_oDebugInfo['aStack'], __dbgProcLevel()-1)
          if t_oDebugInfo['bInitLines']
             // I don't like this hack, shoud be better if in case of HB_DBG_ENDPROC

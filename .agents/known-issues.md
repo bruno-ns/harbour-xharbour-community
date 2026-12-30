@@ -3,6 +3,13 @@
 Problems found and not fixed yet. Remove an item when it is fixed (and say so in the CHANGELOG);
 add one when you find a problem you will not fix now.
 
+## Debugger
+
+- **Cost per line while connected** (about 10 to 20 µs, measured with xHarbour): every line reads the
+  socket and tests the breakpoints. Skipping both while no breakpoint is set made it about 1.8 times
+  faster, and nothing once there is one, so it was not done. With multithreaded Harbour programs
+  every thread pays it.
+
 ## Screen designer
 
 - **Required clauses of a `REDEFINE` rule are not properties.** In `chLibrary.ts`
