@@ -281,7 +281,10 @@ static procedure CheckSocket(lStopSent)
                   END_COM
                COMMAND "EXIT" // go to callee procedure
                   t_oDebugInfo['lRunning'] := .T.
-                  t_oDebugInfo['maxLevel'] := -1
+                  // like NEXT, with the caller as the deepest level to stop
+                  // at. Counting the functions that end does not work: one
+                  // left through a BREAK is never reported as ended.
+                  t_oDebugInfo['maxLevel'] := t_oDebugInfo['__dbgEntryLevel'] - 1
                   t_oDebugInfo['inError'] := .F. // If it was on error, now it doesn't
                   lNeedExit := .T.
                   END_COM
@@ -1559,6 +1562,17 @@ PROCEDURE __dbgEntry( nMode, uParam1, uParam2, uParam3 )
             #endif
          endif
 
+         // "file.prg:", with no function name, tells that the source file
+         // changed inside the running function (an #include in its body): the
+         // frame is the same one, with its name, locals and statics.
+         if right(uParam1,1)==":"
+            tmp := ATail(t_oDebugInfo['aStack'])
+            if !empty(tmp)
+               tmp[HB_DBG_CS_MODULE] := left(uParam1,len(uParam1)-1)
+            endif
+            exit
+         endif
+
          i := rat(":",uParam1)
          tmp := ATail(t_oDebugInfo['aStack'])
          lAdd := (empty(tmp) .or. __dbgProcLevel()-1!=tmp[HB_DBG_CS_LEVEL])
@@ -1609,9 +1623,6 @@ PROCEDURE __dbgEntry( nMode, uParam1, uParam2, uParam3 )
          if lAdd
             DropFrames(t_oDebugInfo['aStack'], tmp[HB_DBG_CS_LEVEL])
             aAdd(t_oDebugInfo['aStack'], tmp)
-            if .not. empty(t_oDebugInfo['maxLevel']) .and. t_oDebugInfo['maxLevel']<0
-               t_oDebugInfo['maxLevel']-=1
-            endif
          endif
          exit
       case HB_DBG_LOCALNAME
@@ -1648,14 +1659,6 @@ PROCEDURE __dbgEntry( nMode, uParam1, uParam2, uParam3 )
          //uParam1 := __GETLASTRETURN(12)
          //? "EndPROC", uParam1, uParam2, uParam3, valtype(uParam1), valtype(uParam2), valtype(uParam3)
          //? "EndPROC",procName(1),t_oDebugInfo['maxLevel'], t_oDebugInfo['__dbgEntryLevel'], __dbgProcLevel()
-         if .not. empty(t_oDebugInfo['maxLevel'])  .and. t_oDebugInfo['maxLevel']<0
-            t_oDebugInfo['maxLevel']+=1
-            if t_oDebugInfo['maxLevel']==0
-               //? "stopped for OUT"
-               t_oDebugInfo['lRunning']:=.F.
-               t_oDebugInfo['maxLevel']:=nil
-            endif
-         endif
          DropFrames(t_oDebugInfo['aStack'], __dbgProcLevel()-1)
          if t_oDebugInfo['bInitLines']
             // I don't like this hack, shoud be better if in case of HB_DBG_ENDPROC

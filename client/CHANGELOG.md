@@ -1,3 +1,8 @@
+# 1.6.10
+
+- **Debugger** fix: step out could run past the caller when a function called in the meantime was left through a `BREAK`, because the debugger counted the functions that ended and that one is never reported. It now stops at the first line at the level of the caller, as step over does.
+- **Debugger** fix: a function whose body includes a file with `#include` lost its name and its local variables in the debugger. The change of source file was read as the entry of a new function.
+
 ## [1.6.9](https://github.com/bruno-ns/harbour-xharbour-community/compare/v1.6.8...v1.6.9) (2026-12-28)
 
 

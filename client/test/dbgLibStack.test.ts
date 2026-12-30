@@ -11,11 +11,16 @@ import * as path from "path";
  * environment ready (for MSVC, a .bat that calls vcvarsall.bat and then
  * `hbmk2 %*`). Without it the suite is skipped, as it is in CI.
  *
+ * Other toolchains, such as xHarbour, set HB_DBG_TEST_BUILD instead: a command
+ * called as `<command> <output.exe> <port> <file.prg>...` that compiles every
+ * file with debug information, except dbg_lib.prg, which gets DBG_PORT=<port>.
+ *
  * This file plays the adapter's side of the socket protocol described in
  * test/debugger.md.
  */
 const HBMK2 = process.env.HB_DBG_TEST_HBMK2;
-const describeHarbour = HBMK2 ? describe : describe.skip;
+const BUILD = process.env.HB_DBG_TEST_BUILD;
+const describeHarbour = HBMK2 || BUILD ? describe : describe.skip;
 
 const REPO = path.resolve(__dirname, "..", "..");
 const DBG_LIB = path.join(REPO, "test", "dbg_lib.prg");
@@ -155,15 +160,28 @@ describeHarbour("dbg_lib call stack against a real Harbour program", () => {
     port = (server.address() as net.AddressInfo).port;
     workDir = fs.mkdtempSync(path.join(os.tmpdir(), "hbdbg-"));
     const output = path.join(workDir, "dbgstack");
-    exe = output + (process.platform === "win32" ? ".exe" : "");
+    exe = output + (BUILD || process.platform === "win32" ? ".exe" : "");
+    const sources = [
+      "main.prg",
+      "foo.prg",
+      "bar.prg",
+      "baz.prg",
+      "stepout.prg",
+      "included.prg",
+    ];
+    if (BUILD) {
+      await run(
+        BUILD,
+        [`"${exe}"`, String(port), ...sources, `"${DBG_LIB}"`],
+        FIXTURES,
+      );
+      return;
+    }
     fs.mkdirSync(path.join(workDir, "obj"));
     await run(
       HBMK2 as string,
       [
-        "main.prg",
-        "foo.prg",
-        "bar.prg",
-        "baz.prg",
+        ...sources,
         `"${DBG_LIB}"`,
         "-b",
         "-mt",
@@ -276,6 +294,33 @@ describeHarbour("dbg_lib call stack against a real Harbour program", () => {
 
     const locals = await requestLocals(link, 2);
     expect(locals).toEqual([{ name: "CMAIN", value: '"main"' }]);
+
+    await finish(link, child);
+  }, TEST_TIMEOUT);
+
+  it("stops in the caller on step out after a call left through a BREAK", async () => {
+    const { link, child } = await runToBreakpoint(["stepout.prg:5"]);
+
+    link.send("EXIT\r\n");
+    await link.expect("STOP:");
+    const stack = await requestStack(link);
+    expect(stack[0]).toEqual({ module: "main.prg", line: 10, func: "MAIN" });
+
+    await finish(link, child);
+  }, TEST_TIMEOUT);
+
+  it("keeps the locals of a function whose body includes a file", async () => {
+    const { link, child } = await runToBreakpoint(["included.prg:6"]);
+
+    const stack = await requestStack(link);
+    expect(stack[0]).toEqual({
+      module: "included.prg",
+      line: 6,
+      func: "WITHINCLUDE",
+    });
+    expect(await requestLocals(link, 1)).toEqual([
+      { name: "NBEFORE", value: "10" },
+    ]);
 
     await finish(link, child);
   }, TEST_TIMEOUT);

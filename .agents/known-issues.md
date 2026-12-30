@@ -3,6 +3,15 @@
 Problems found and not fixed yet. Remove an item when it is fixed (and say so in the CHANGELOG);
 add one when you find a problem you will not fix now.
 
+## Debugger
+
+- **Recursion in the error handler** (Harbour only): `ErrorBlockCode` of `test/dbg_lib.prg` calls the
+  current `userErrorBlock`, not the block that wrapper replaced. A user block that calls the previous
+  one, which is a wrapper of the debugger, calls itself until the program crashes.
+- **Slow multithreaded debugging**: `CheckSocket` calls `hb_inetDataReady` on every executed line of
+  every thread.
+- Thread ids shown by the debugger are the order of connection, not `hb_threadID()`.
+
 ## Screen designer
 
 - **Required clauses of a `REDEFINE` rule are not properties.** In `chLibrary.ts`

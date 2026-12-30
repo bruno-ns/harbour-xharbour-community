@@ -6,4 +6,6 @@ PROCEDURE Main()
    END SEQUENCE
    Baz( 10, 20 )
    cMain := cMain + "!"
+   StepOut()
+   WithInclude()
 RETURN
