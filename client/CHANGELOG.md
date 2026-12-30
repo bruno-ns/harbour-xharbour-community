@@ -1,3 +1,8 @@
+# 1.6.10
+
+- **Language server** fix: go to definition on `#include` did not find the file when a folder of `harbour.extraIncludePaths` was relative and the path had capital letters (Linux, macOS), when it was relative to the workspace folder, or when it used `${workspaceFolder}`. The server lowered the case of the folder and did not expand the variable. All the searches of include files now use one list of folders.
+- **Tasks** fix: the `Harbour` task took a relative include folder from the folder of the file, unlike the validation, which takes it from the workspace folder. Both now use the workspace folder.
+
 ## [1.6.9](https://github.com/bruno-ns/harbour-xharbour-community/compare/v1.6.8...v1.6.9) (2026-12-28)
 
 

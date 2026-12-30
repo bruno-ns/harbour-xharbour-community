@@ -5,6 +5,7 @@ import * as cp from "child_process";
 import * as os from "os";
 import { localize } from "./messageBundle";
 import { getAllWorkspaceFiles } from "./utils";
+import { resolveSettingPath } from "./validationPaths";
 
 function resolvePredefinedVariables(v: string): string {
   function replace(what: string, solved: string): void {
@@ -59,10 +60,14 @@ class HRBTask implements vscode.TaskProvider {
     const section = vscode.workspace.getConfiguration("harbour");
     const warningLevel = section.get<number>("warningLevel", 1);
     const args: string[] = ["-w" + warningLevel, fileName];
+    const workspaceFolder =
+      vscode.workspace.getWorkspaceFolder(vscode.Uri.file(fileName))?.uri
+        .fsPath ?? path.dirname(fileName);
     const extraIncludePaths = section.get<string[]>("extraIncludePaths", []);
     for (let i = 0; i < extraIncludePaths.length; i++) {
+      // the same base as the validation: relative to the workspace folder
       const pathVal = resolvePredefinedVariables(extraIncludePaths[i]);
-      args.push("-I" + pathVal);
+      args.push("-I" + resolveSettingPath(pathVal, workspaceFolder));
     }
     const extraOptions = section.get<string>("extraOptions", "");
     return args.concat(extraOptions.split(" ").filter((el) => el.length !== 0));

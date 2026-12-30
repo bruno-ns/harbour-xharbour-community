@@ -16,6 +16,7 @@ import * as rename from "./rename";
 import * as highlight from "./highlight";
 import * as unused from "./unused";
 import * as formatter from "./formatter";
+import { includeFolders } from "./includeSearch";
 import { wordAt } from "./wordAt";
 import type { WordAt } from "./wordAt";
 import { CommandWordsCache } from "./commandWords";
@@ -330,20 +331,12 @@ function sourceLookups(
 }
 
 /** Folders where the includes of a document are searched. */
-function includeSearchDirs(documentDir: string): string[] {
+function includeSearchDirs(documentDir: string | undefined): string[] {
   const roots = workspaceRoots
     .map((r) => Uri.parse(r))
     .filter((r) => r.scheme === "file")
     .map((r) => r.fsPath);
-  const dirs = [...roots];
-  for (const dir of includeDirs ?? []) {
-    if (path.isAbsolute(dir)) dirs.push(dir);
-    else {
-      dirs.push(path.join(documentDir, dir));
-      for (const root of roots) dirs.push(path.join(root, dir));
-    }
-  }
-  return dirs;
+  return includeFolders(documentDir, includeDirs ?? [], roots);
 }
 
 /**
@@ -545,7 +538,6 @@ function AddIncludes(startPath: string, includesArray: string[]): void {
   if (includesArray.length === 0) return;
   if (startPath.startsWith("file:///")) startPath = Uri.parse(startPath).fsPath;
   function FindInclude(dir: string, fileName: string): boolean {
-    if (startPath && !path.isAbsolute(dir)) dir = path.join(startPath, dir);
     if (!fs.existsSync(dir)) return false;
     if (fileName.length < 1) return false;
     const completePath = path.join(dir, fileName);
@@ -570,18 +562,8 @@ function AddIncludes(startPath: string, includesArray: string[]): void {
   for (let j = 0; j < includesArray.length; j++) {
     const inc = includesArray[j];
     if (inc in includes) continue;
-    let found = false;
-    for (let i = 0; i < workspaceRoots.length; i++) {
-      // other scheme of uri unsupported
-      const uri = Uri.parse(workspaceRoots[i]);
-      if (uri.scheme !== "file") continue;
-      found = FindInclude(uri.fsPath, inc);
-      if (found) break;
-    }
-    if (found) continue;
-    for (let i = 0; i < includeDirs.length; i++) {
-      found = FindInclude(includeDirs[i], inc);
-      if (found) break;
+    for (const dir of includeSearchDirs(startPath)) {
+      if (FindInclude(dir, inc)) break;
     }
   }
 }
@@ -594,7 +576,6 @@ function ParseInclude(
   if (includeName.length === 0) return undefined;
   if (includeName in includes) return includes[includeName];
   function FindInclude(dir: string): provider.Provider | undefined {
-    if (startPath && !path.isAbsolute(dir)) dir = path.join(startPath, dir);
     if (!fs.existsSync(dir)) return undefined;
     const test = path.join(dir, includeName);
     if (!fs.existsSync(test)) return undefined;
@@ -608,15 +589,8 @@ function ParseInclude(
     if (addGlobal) includes[includeName] = pp;
     return pp;
   }
-  for (let i = 0; i < workspaceRoots.length; i++) {
-    // other scheme of uri unsupported
-    const uri = Uri.parse(workspaceRoots[i]);
-    if (uri.scheme !== "file") continue;
-    const r = FindInclude(uri.fsPath);
-    if (r) return r;
-  }
-  for (let i = 0; i < includeDirs.length; i++) {
-    const r = FindInclude(includeDirs[i]);
+  for (const dir of includeSearchDirs(startPath)) {
+    const r = FindInclude(dir);
     if (r) return r;
   }
   return undefined;
@@ -1701,7 +1675,6 @@ function completionFiles(
   const completions: server.CompletionItem[] = [];
   let foundSlash: string = path.sep;
   word = word.replace("\r", "").replace("\n", "");
-  let startDone = false;
   let deltaPath = "";
   const lastSlash = Math.max(word.lastIndexOf("\\"), word.lastIndexOf("/"));
   if (lastSlash > 0) {
@@ -1709,13 +1682,9 @@ function completionFiles(
     deltaPath = word.substring(0, lastSlash);
     word = word.substring(lastSlash + 1);
   }
-  if (process.platform.startsWith("win")) {
-    word = word.toLowerCase();
-    if (startPath) startPath = startPath.toLowerCase();
-  }
+  if (process.platform.startsWith("win")) word = word.toLowerCase();
   const dirDone: string[] = [];
   function CheckDir(dir: string): void {
-    if (startPath && !path.isAbsolute(dir)) dir = path.join(startPath, dir);
     dir = path.join(dir, deltaPath);
     if (process.platform.startsWith("win")) {
       if (dirDone.indexOf(dir.toLowerCase()) >= 0) return;
@@ -1725,8 +1694,6 @@ function completionFiles(
       dirDone.push(dir);
     }
     if (!fs.existsSync(dir)) return;
-
-    if (startPath && dir.toLowerCase() === startPath) startDone = true;
     const ff = tryReadDir(dir);
     let subFiles: string[];
     const extRE = /\.c?h$/i;
@@ -1760,18 +1727,7 @@ function completionFiles(
     }
   }
 
-  for (let i = 0; i < workspaceRoots.length; i++) {
-    // other scheme of uri unsupported
-    const uri = Uri.parse(workspaceRoots[i]);
-    if (uri.scheme !== "file") continue;
-    CheckDir(uri.fsPath);
-  }
-  for (let i = 0; i < includeDirs.length; i++) {
-    CheckDir(includeDirs[i]);
-  }
-  if (startPath && !startDone) {
-    CheckDir(startPath);
-  }
+  includeSearchDirs(startPath).forEach(CheckDir);
   return server.CompletionList.create(completions, false);
 }
 
@@ -1782,13 +1738,8 @@ function definitionFiles(
 ): Array<server.Location | server.LocationLink> {
   const dest: Array<server.Location | server.LocationLink> = [];
   fileName = fileName.toLowerCase();
-  let startDone = false;
-  if (startPath) startPath = startPath.toLowerCase();
   const emptyRange = server.Range.create(0, 0, 0, 0);
   function DefDir(dir: string): void {
-    if (startPath && !path.isAbsolute(dir)) dir = path.join(startPath, dir);
-    if (!fs.existsSync(dir)) return;
-    if (startPath && dir.toLowerCase() === startPath) startDone = true;
     if (fs.existsSync(path.join(dir, fileName))) {
       let resolvedPath = path.join(dir, fileName);
       try {
@@ -1804,18 +1755,7 @@ function definitionFiles(
       else dest.push(server.Location.create(fileUri, emptyRange));
     }
   }
-  for (let i = 0; i < workspaceRoots.length; i++) {
-    // other scheme of uri unsupported
-    const uri = Uri.parse(workspaceRoots[i]);
-    if (uri.scheme !== "file") continue;
-    DefDir(uri.fsPath);
-  }
-  for (let i = 0; i < includeDirs.length; i++) {
-    DefDir(includeDirs[i]);
-  }
-  if (startPath && !startDone) {
-    DefDir(startPath);
-  }
+  includeSearchDirs(startPath).forEach(DefDir);
   return dest;
 }
 
@@ -2431,20 +2371,12 @@ function documentCommandWords(
   const uri = Uri.parse(docUri);
   if (uri.scheme !== "file") return undefined;
   const documentDir = path.dirname(uri.fsPath);
-  const roots = workspaceRoots
-    .map((r) => Uri.parse(r))
-    .filter((r) => r.scheme === "file")
-    .map((r) => r.fsPath);
-  const searchDirs: string[] = [...roots];
-  for (const dir of includeDirs ?? []) {
-    if (path.isAbsolute(dir)) searchDirs.push(dir);
-    else {
-      searchDirs.push(path.join(documentDir, dir));
-      for (const root of roots) searchDirs.push(path.join(root, dir));
-    }
-  }
   const names = ["std.ch", ...pThis.includes];
-  return commandWordsCache.collect(names, documentDir, searchDirs);
+  return commandWordsCache.collect(
+    names,
+    documentDir,
+    includeSearchDirs(documentDir),
+  );
 }
 
 function formatRequest(
