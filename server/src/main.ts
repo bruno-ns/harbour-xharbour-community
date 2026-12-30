@@ -676,9 +676,6 @@ function kindToVS(
         : server.CompletionItemKind.Property;
     case "function*":
     case "procedure*":
-      return sk
-        ? server.SymbolKind.Interface
-        : server.CompletionItemKind.Interface;
     case "function":
     case "procedure":
     case "C-FUNC":
