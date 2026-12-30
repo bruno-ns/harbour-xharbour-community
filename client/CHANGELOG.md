@@ -1,3 +1,7 @@
+# 1.6.10
+
+- **Language server** fix: `STATIC FUNCTION` and `STATIC PROCEDURE` were shown with the icon of an interface in the outline, the symbol search and the completion list. They are now functions like the others.
+
 ## [1.6.9](https://github.com/bruno-ns/harbour-xharbour-community/compare/v1.6.8...v1.6.9) (2026-12-28)
 
 
