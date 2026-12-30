@@ -48,3 +48,21 @@ A **task** lets VS Code compile your code for you, and the errors of the compile
 | `platform`, `compiler` | Target platform and C compiler, when not the default |
 | `extraArgs` | Other arguments for hbmk2 |
 | `setupBatch` | A batch or shell script that prepares the environment of hbmk2 before it runs |
+| `options.env` | Environment variables for hbmk2 |
+| `windows`, `linux`, `osx` | `env` and `setupBatch` of one system only; they win over the common ones |
+
+### Variables and setup script
+
+`setupBatch` runs first, and hbmk2 starts with the variables it leaves. Its path is absolute or
+relative to the workspace folder. Each task has its own variables and script, even two tasks of the
+same file:
+
+```json
+{
+  "type": "HBMK2",
+  "label": "Build with another compiler",
+  "input": "${file}",
+  "windows": { "setupBatch": "setenv.bat", "env": { "HB_COMPILER": "bcc" } },
+  "linux": { "env": { "HB_COMPILER": "gcc" } }
+}
+```

@@ -48,3 +48,21 @@ Un **task** fa compilare il codice a VS Code, e gli errori del compilatore vanno
 | `platform`, `compiler` | Piattaforma di destinazione e compilatore C, quando non sono i predefiniti |
 | `extraArgs` | Altri argomenti per hbmk2 |
 | `setupBatch` | Un batch o uno script di shell che prepara l'ambiente di hbmk2 prima che parta |
+| `options.env` | Variabili d'ambiente per hbmk2 |
+| `windows`, `linux`, `osx` | `env` e `setupBatch` di un solo sistema; prevalgono su quelli comuni |
+
+### Variabili e script di preparazione
+
+`setupBatch` viene eseguito per primo, e hbmk2 parte con le variabili che lascia. Il percorso è
+assoluto o relativo alla cartella del workspace. Ogni attività ha le proprie variabili e il proprio
+script, anche due attività dello stesso file:
+
+```json
+{
+  "type": "HBMK2",
+  "label": "Compila con un altro compilatore",
+  "input": "${file}",
+  "windows": { "setupBatch": "setenv.bat", "env": { "HB_COMPILER": "bcc" } },
+  "linux": { "env": { "HB_COMPILER": "gcc" } }
+}
+```

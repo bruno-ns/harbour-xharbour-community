@@ -155,6 +155,13 @@ punto di interruzione può avere una condizione (tasto destro → *Modifica punt
 Per eseguire il debug di un programma già in esecuzione, usa una configurazione con
 `"request": "attach"` e il `program` o il `process` a cui collegarsi.
 
+Un programma compilato con il debugger gira anche senza VS Code: dopo un primo tentativo all'avvio,
+cerca l'editor solo una volta al secondo, quindi non rallenta e puoi ancora collegarti.
+
+Con Harbour e un programma multithread, ogni thread compare con il numero che il programma gli
+assegna (`hb_threadID()`). Ottieni di nuovo il codice del debugger per avere questo e le correzioni
+dello stack delle chiamate.
+
 ## Quando non funziona
 
 | Che cosa vedi | Che cosa fare |

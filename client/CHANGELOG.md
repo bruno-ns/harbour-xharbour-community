@@ -1,3 +1,10 @@
+<!-- the site includes this file from its third line -->
+
+## Pre-release (1.7.x)
+
+Install it with **Switch to Pre-Release Version** on the page of the extension. **If you debug, run
+Harbour: Get debugger code again and rebuild:** `dbg_lib.prg` changed.
+
 - **Tasks** fix: two `HBMK2` tasks of the same file shared a terminal, so the second one ran with the `env` of the first; and a `setupBatch` that ended before the terminal opened made the task be reported as finished while `hbmk2` was still running. A terminal is now shared only by tasks asking for the same environment, and the build starts once it is open.
 - **Language server** fix: the first variable of each line that continues a declaration with `;` (`LOCAL a := 1,;` / `b`) was not declared: it had no hover, was missing from the outline and was coloured as an unknown word. The `;` stayed in the text of the line and stuck to the next name; it is now removed before the line is read.
 - **Language server** fix: renaming a variable with no visible declaration could rewrite other files of the workspace, because a local, parameter or static with the same name anywhere counted as its definition. Only declarations that other files can see count now.
