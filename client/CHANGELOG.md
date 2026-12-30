@@ -1,3 +1,7 @@
+# 1.6.10
+
+- **Packaging** fix: the tests of the client and their `.prg` fixtures were shipped inside the VSIX. `.vscodeignore` now leaves them out.
+
 ## [1.6.9](https://github.com/bruno-ns/harbour-xharbour-community/compare/v1.6.8...v1.6.9) (2026-12-28)
 
 
