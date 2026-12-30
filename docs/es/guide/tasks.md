@@ -48,3 +48,21 @@ Una **tarea** hace que VS Code compile tu código, y los errores del compilador 
 | `platform`, `compiler` | Plataforma de destino y compilador C, cuando no son los predeterminados |
 | `extraArgs` | Otros argumentos para hbmk2 |
 | `setupBatch` | Un batch o script de shell que prepara el entorno de hbmk2 antes de ejecutarlo |
+| `options.env` | Variables de entorno para hbmk2 |
+| `windows`, `linux`, `osx` | `env` y `setupBatch` de un solo sistema; tienen prioridad sobre los comunes |
+
+### Variables y script de preparación
+
+`setupBatch` se ejecuta primero, y hbmk2 arranca con las variables que deje. La ruta es absoluta o
+relativa a la carpeta del workspace. Cada tarea tiene sus variables y su script, incluso dos tareas
+del mismo archivo:
+
+```json
+{
+  "type": "HBMK2",
+  "label": "Compilar con otro compilador",
+  "input": "${file}",
+  "windows": { "setupBatch": "setenv.bat", "env": { "HB_COMPILER": "bcc" } },
+  "linux": { "env": { "HB_COMPILER": "gcc" } }
+}
+```

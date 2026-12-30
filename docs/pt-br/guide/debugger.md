@@ -152,6 +152,13 @@ verdadeira.
 Para depurar um programa que já está rodando, use uma configuração com `"request": "attach"` e o
 `program` ou o `process` ao qual se conectar.
 
+Um programa compilado com o depurador também roda sem o VS Code: depois de uma primeira tentativa ao
+iniciar, ele procura o editor só uma vez por segundo, então não fica lento e você ainda pode anexar.
+
+Com Harbour e um programa multithread, cada thread aparece com o número que o programa dá a ela
+(`hb_threadID()`). Pegue o código do depurador de novo para ter isso e as correções da pilha de
+chamadas.
+
 ## Quando não funciona
 
 | O que você vê | O que fazer |

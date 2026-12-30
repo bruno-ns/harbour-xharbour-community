@@ -48,3 +48,21 @@ Uma **tarefa** faz o VS Code compilar o código para você, e os erros do compil
 | `platform`, `compiler` | Plataforma de destino e compilador C, quando não são os padrões |
 | `extraArgs` | Outros argumentos para o hbmk2 |
 | `setupBatch` | Um batch ou script de shell que prepara o ambiente do hbmk2 antes de rodar |
+| `options.env` | Variáveis de ambiente para o hbmk2 |
+| `windows`, `linux`, `osx` | `env` e `setupBatch` de um sistema só; valem sobre os comuns |
+
+### Variáveis e script de preparação
+
+O `setupBatch` roda primeiro, e o hbmk2 inicia com as variáveis que ele deixar. O caminho é absoluto
+ou relativo à pasta do workspace. Cada tarefa tem as suas variáveis e o seu script, mesmo duas
+tarefas do mesmo arquivo:
+
+```json
+{
+  "type": "HBMK2",
+  "label": "Compilar com outro compilador",
+  "input": "${file}",
+  "windows": { "setupBatch": "setenv.bat", "env": { "HB_COMPILER": "bcc" } },
+  "linux": { "env": { "HB_COMPILER": "gcc" } }
+}
+```

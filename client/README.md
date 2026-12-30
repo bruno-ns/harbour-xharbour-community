@@ -112,6 +112,10 @@ Three ways, pick one:
   [the latest release](https://github.com/bruno-ns/harbour-xharbour-community/releases/latest)
   and install it with *Extensions: Install from VSIX…* in the Command Palette.
 
+New features and fixes come first to the **pre-release** versions (1.7.x): on the page of the
+extension, click **Switch to Pre-Release Version**. If you debug, run **Harbour: Get debugger code**
+again after updating, so your program and the editor speak the same version.
+
 ## Requirements
 
 A Harbour or xHarbour compiler. When it is not in the `PATH`, set `harbour.compilerExecutable` with

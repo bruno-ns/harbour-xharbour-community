@@ -26,6 +26,13 @@ alto, scegli **Install from VSIX...** e seleziona il file.
 
 [![Vista Estensioni con il menu ... aperto e la voce Install from VSIX... evidenziata](/images/install-from-vsix.png)](/images/install-from-vsix.png)
 
+::: info Versioni pre-release
+Le novità e le correzioni arrivano prima nelle versioni pre-release (1.7.x). Nella pagina
+dell'estensione, fai clic su **Switch to Pre-Release Version**; **Switch to Release Version** torna a
+quella stabile. Le modifiche sono nella [cronologia](../changelog) e nella scheda *Changelog* di
+quella pagina.
+:::
+
 ## 2. Apri il tuo progetto
 
 Usa **File → Apri cartella...** e scegli la cartella del progetto, non un singolo file. Molte funzioni

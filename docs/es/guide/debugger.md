@@ -156,6 +156,13 @@ para detenerse solo cuando sea verdadera.
 Para depurar un programa que ya está en ejecución, usa una configuración con `"request": "attach"` y
 el `program` o el `process` al que conectarse.
 
+Un programa compilado con el depurador también se ejecuta sin VS Code: tras un primer intento al
+iniciar, busca el editor solo una vez por segundo, así no se vuelve lento y aún puedes conectarte.
+
+Con Harbour y un programa multihilo, cada hilo aparece con el número que el programa le da
+(`hb_threadID()`). Obtén de nuevo el código del depurador para tener esto y las correcciones de la
+pila de llamadas.
+
 ## Cuando no funciona
 
 | Qué ves | Qué hacer |

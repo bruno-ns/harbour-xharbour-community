@@ -26,6 +26,12 @@ and choose **Install from VSIX...**, then pick the file.
 
 [![Extensions view with the ... menu open and the item Install from VSIX... marked](/images/install-from-vsix.png)](/images/install-from-vsix.png)
 
+::: info Pre-release versions
+New features and fixes come first to the pre-release versions (1.7.x). On the page of the extension,
+click **Switch to Pre-Release Version**; **Switch to Release Version** goes back to the stable one.
+What changed is in the [change history](../changelog) and in the *Changelog* tab of that page.
+:::
+
 ## 2. Open your project
 
 Use **File → Open Folder...** and choose the folder of your project, not a single file. Many features

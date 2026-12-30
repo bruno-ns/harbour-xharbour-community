@@ -151,6 +151,12 @@ The **Variables** view shows locals, privates, publics and statics; **Watch** ev
 To debug a program that is already running, use a configuration with `"request": "attach"` and the
 `program` or `process` to attach to.
 
+A program built with the debugger also runs without VS Code: after a first attempt when it starts,
+it looks for the editor only once a second, so it is not slowed down and you can still attach to it.
+
+With Harbour and a multithreaded program, each thread is shown with the number the program gives it
+(`hb_threadID()`). Get the debugger code again to have this and the fixes of the call stack.
+
 ## When it does not work
 
 | What you see | What to do |
