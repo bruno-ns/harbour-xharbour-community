@@ -1,4 +1,6 @@
 {
+  "harbour.launch.env": "Variabili d'ambiente da aggiungere all'ambiente del programma in debug",
+  "harbour.launch.trace": "Scrivere un log diagnostico della sessione di debug in harbour-dbg-crash-<pid>.log nella cartella temporanea di sistema",
   "harbour.validating": "Ogni volta che un file è aperto o salvato, viene eseguito harbour per validare il codice (lint)",
   "harbour.compilerExecutable": "Compilatore harbour usato per validare i file: un nome di comando cercato nel PATH (`harbour`), o un percorso. Un percorso relativo parte dalla cartella del workspace, e si può usare `${workspaceFolder}`.",
   "harbour.extraOptions": "altre opzioni da passare al compilatore harbour",

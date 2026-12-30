@@ -66,14 +66,23 @@ describe("localize", () => {
     });
 
     it("falls back to the base bundle for a key missing from the locale", () => {
-      reInit({ locale: "es" });
-      const base = require("../package.nls.json");
-      const es = require("../package.nls.es.json");
-      const missing = Object.keys(base).find((k) => !(k in es));
-      if (missing === undefined) {
-        throw new Error("fixture assumes es is an incomplete translation");
+      // every shipped translation is complete, so one that is not is faked
+      const fs = require("fs") as typeof import("fs");
+      const read = fs.readFileSync;
+      const spy = jest
+        .spyOn(fs, "readFileSync")
+        .mockImplementation(((file: string, encoding: BufferEncoding) =>
+          file.endsWith("package.nls.es.json")
+            ? "{}"
+            : read(file, encoding)) as typeof fs.readFileSync);
+      try {
+        reInit({ locale: "es" });
+        expect(localize("harbour.formatter.title")).toBe(
+          "Harbour: setup code style",
+        );
+      } finally {
+        spy.mockRestore();
       }
-      expect(localize(missing)).toBe(base[missing]);
     });
   });
 });
