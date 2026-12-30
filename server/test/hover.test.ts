@@ -86,11 +86,7 @@ describe("hover lookup", () => {
   });
 
   describe("$DOC$ association (hbdoc.prg)", () => {
-    // Linking funcList[i].hDocIdx requires harbourDocs to be populated,
-    // which is broken for canonical $DOC$ blocks (see parser.test.ts).
-    // This test will start failing once the multiline-comment buffer
-    // bug is fixed; remove .failing then.
-    it.failing("links a function Info to its $DOC$ entry via hDocIdx", () => {
+    it("links a function Info to its $DOC$ entry via hDocIdx", () => {
       const p = parseFixture("hbdoc.prg");
       const h = findHoverInfo(p, "DoStuff", 15);
       expect(h?.docName).toBe("DoStuff");

@@ -224,14 +224,7 @@ describe("Provider parser", () => {
       expect(p.harbourDocs[0].return?.name).toBe("<nResult>");
     });
 
-    // KNOWN BUG: when */ sits on a line by itself (the canonical Harbour
-    // $DOC$ idiom), linePP's empty-line branch calls resetComments() and
-    // wipes the just-stored block before AddMultilineComment can read
-    // it. The doc-parser logic itself is fine (see the inline test
-    // above) -- this is purely a comment-buffer lifecycle bug.
-    // When fixed, this test will start passing the assertions, which
-    // makes test.failing fail -- prompting removal of the .failing.
-    it.failing(
+    it(
       "populates harbourDocs from canonical $END$ */ on-its-own-line style",
       () => {
         const p = parseFixture("hbdoc.prg");
