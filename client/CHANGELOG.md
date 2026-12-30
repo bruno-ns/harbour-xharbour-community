@@ -1,3 +1,7 @@
+# 1.6.10
+
+- **Language server** fix: a symbol named like a property of every JavaScript object, such as `constructor` (a clause of `METHOD`) or `__proto__`, made highlight, find references and rename fail with `refs is not iterable`. The maps keyed by the names of a source now have no prototype.
+
 ## [1.6.9](https://github.com/bruno-ns/harbour-xharbour-community/compare/v1.6.8...v1.6.9) (2026-12-28)
 
 

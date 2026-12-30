@@ -210,6 +210,15 @@ export class Group {
   }
 }
 
+/**
+ * An empty map keyed by names read from a source. It has no prototype, so a
+ * symbol called `constructor` or `__proto__` is not confused with the members
+ * every plain object inherits.
+ */
+export function byName<T>(): Record<string, T> {
+  return Object.create(null) as Record<string, T>;
+}
+
 export class Provider {
   // *********** options
   light: boolean;
@@ -252,7 +261,7 @@ export class Provider {
   // **** OUTPUTS
   funcList: Info[] = [];
   /** every key is the lowercase name of db */
-  databases: Record<string, DbInfo> = {};
+  databases: Record<string, DbInfo> = byName();
   /** The array of groups found */
   groups: Group[] = [];
   /** The array of preproc groups found */
@@ -271,7 +280,7 @@ export class Provider {
   commands: Command[] = [];
   /** the state of lines */
   lineStates: lineState[] = [];
-  references: Record<string, reference[]> = {};
+  references: Record<string, reference[]> = byName();
 
   constructor(light?: boolean) {
     this.light = light !== undefined ? light : false;
@@ -311,7 +320,7 @@ export class Provider {
     this.cont = false;
     // OUTPUTS
     this.funcList = [];
-    this.databases = {};
+    this.databases = byName();
     this.groups = [];
     this.preprocGroups = [];
     this.includes = [];
@@ -321,7 +330,7 @@ export class Provider {
     this.harbourDocs = [];
     this.commands = [];
     this.lineStates = [];
-    this.references = {};
+    this.references = byName();
   }
 
   resetComments(): void {
@@ -1159,7 +1168,7 @@ export class Provider {
         const dbCmd = dbName.toLowerCase();
         if (dbCmd !== "field") {
           if (!this.databases[dbCmd])
-            this.databases[dbCmd] = { name: dbName, fields: {} };
+            this.databases[dbCmd] = { name: dbName, fields: byName() };
           if (!this.databases[dbCmd].fields[cmpName]) {
             this.databases[dbCmd].fields[cmpName] = match[1];
           }
@@ -1197,10 +1206,9 @@ export class Provider {
         if (!this.references[cmpName]) {
           this.references[cmpName] = [];
         }
-        if (Array.isArray(this.references[cmpName]))
-          this.references[cmpName].push(
-            new reference(type, this.lineNr, match.index, match[1]),
-          );
+        this.references[cmpName].push(
+          new reference(type, this.lineNr, match.index, match[1]),
+        );
       }
     }
   }

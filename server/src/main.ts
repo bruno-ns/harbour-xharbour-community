@@ -92,7 +92,7 @@ let docs: provider.HarbourDocInfo[] = [];
 /** the list of undocumented harbour base functions */
 let missing: Array<[string, string]> = [];
 
-let databases: Record<string, AggregatedDbInfo> = {};
+let databases: Record<string, AggregatedDbInfo> = provider.byName();
 let canLocationLink: boolean = false;
 let lineFoldingOnly: boolean = true;
 let currStyleConfig: formatter.FormatterConfig | undefined;
@@ -487,7 +487,7 @@ function parseWorkspace(): void {
       }
     });
   }
-  databases = {};
+  databases = provider.byName();
   files = {};
   includes = {};
   for (let i = 0; i < workspaceRoots.length; i++) {
@@ -527,7 +527,7 @@ function UpdateFile(pp: provider.Provider): void {
   files[doc] = pp;
   for (const db in pp.databases) {
     const ppDB = pp.databases[db];
-    if (!(db in databases)) databases[db] = { name: ppDB.name, fields: {} };
+    if (!(db in databases)) databases[db] = { name: ppDB.name, fields: provider.byName() };
     const gbDB = databases[db];
     for (const f in ppDB.fields) {
       if (!(f in gbDB.fields))
@@ -1454,7 +1454,7 @@ connection.onCompletion((param, cancelled) => {
         return server.CompletionList.create(completions, true); // put true because added all known field of this db
     }
   }
-  const done: Record<string, boolean> = {};
+  const done = provider.byName<boolean>();
   function CheckAdd(
     label: string,
     kind: server.CompletionItemKind,
@@ -1625,7 +1625,7 @@ connection.onCompletion((param, cancelled) => {
       for (const ref in pp.references) {
         if (Object.hasOwnProperty.call(pp.references, ref)) {
           const allRefs = pp.references[ref];
-          const localDone: Record<string, boolean> = {};
+          const localDone = provider.byName<boolean>();
           for (let i = 0; i < allRefs.length; i++) {
             const refObj = allRefs[i];
             if (refObj.howWrite in localDone) continue;
