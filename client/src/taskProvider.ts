@@ -5,6 +5,12 @@ import * as cp from "child_process";
 import * as os from "os";
 import { localize } from "./messageBundle";
 import { getAllWorkspaceFiles } from "./utils";
+import {
+  parseSetupOutput,
+  platformSettings,
+  setupScript,
+  TaskEnvDefinition,
+} from "./taskEnv";
 
 function resolvePredefinedVariables(v: string): string {
   function replace(what: string, solved: string): void {
@@ -183,7 +189,10 @@ function getTerminalFn(task: vscode.Task): () => HBMK2Terminal {
   return () => {
     if (!myTerminals[task.name])
       myTerminals[task.name] = new HBMK2Terminal(task);
-    const taskBatch = getBatch(task);
+    const taskBatch = platformSettings(
+      task.definition as unknown as TaskDefinitionLike,
+      process.platform,
+    ).setupBatch;
     const existing = myTerminals[task.name];
     if (
       existing &&
@@ -212,32 +221,13 @@ function ToAbsolute(fileName: string): string | undefined {
   return undefined;
 }
 
-interface TaskDefinitionLike {
-  setupBatch?: string;
-  options?: { env?: Record<string, string> };
+interface TaskDefinitionLike extends TaskEnvDefinition {
   debugSymbols?: boolean;
   output?: string;
   extraArgs?: string[];
   platform?: string;
   compiler?: string;
   input: string;
-  [platform: string]: unknown;
-}
-
-function getBatch(task: vscode.Task): string | undefined {
-  const def = task.definition as unknown as TaskDefinitionLike;
-  let batch = def.setupBatch;
-  let platform: string = process.platform;
-  if (platform === "win32") platform = "windows";
-  if (platform === "darwin") platform = "osx";
-  if (platform in def) {
-    const platformSpecific = def[platform] as {
-      env?: Record<string, string>;
-      setupBatch?: string;
-    };
-    if (platformSpecific.setupBatch) batch = platformSpecific.setupBatch;
-  }
-  return batch;
 }
 
 class HBMK2Terminal implements vscode.Pseudoterminal {
@@ -261,55 +251,48 @@ class HBMK2Terminal implements vscode.Pseudoterminal {
     this.closeEvt = () => {};
     this.tasks = [];
     this.settingUp = false;
-    this.env = { ...process.env };
     const def = task.definition as unknown as TaskDefinitionLike;
-    if (def.options && def.options.env) {
-      const extraEnv = def.options.env;
-      for (const p in extraEnv) {
-        if (Object.prototype.hasOwnProperty.call(extraEnv, p)) {
-          this.env[p] = extraEnv[p];
-        }
-      }
+    const settings = platformSettings(def, process.platform);
+    this.env = { ...process.env, ...settings.env };
+    this.batch = settings.setupBatch;
+    if (this.batch) this.runSetup(this.batch);
+  }
+
+  /** Runs the setup script and starts the tasks with the variables it left. */
+  private runSetup(batch: string): void {
+    const absolute = ToAbsolute(batch);
+    if (!absolute) {
+      this.unableToStart = true;
+      return;
     }
-    let batch = getBatch(task);
-    this.batch = batch;
-    if (batch) {
-      batch = ToAbsolute(batch);
-      if (!batch) {
-        this.unableToStart = true;
-        return;
-      }
-      this.settingUp = true;
-      let cmd = "setup";
-      if (os.platform() === "win32") {
-        cmd += ".bat";
-        fs.writeFileSync(cmd, `call \"${batch}\"\r\nset\r\n`);
-      } else {
-        cmd = "./" + cmd + ".sh";
-        fs.writeFileSync(cmd, `sh  \"${batch}\"\r\printenv\r\n`);
-      }
-      const tc = this;
-      const env1: NodeJS.ProcessEnv = {};
-      function onData(data: Buffer | string): void {
-        const str = data.toString().split(/[\r\n]{1,2}/);
-        for (let i = 0; i < str.length - 1; ++i) {
-          const m = str[i].match(/([^=]+)=(.*)$/);
-          if (m) {
-            env1[m[1].toUpperCase()] = m[2];
-          } else {
-            tc.write(str[i] + "\r\n");
-          }
-        }
-      }
-      const p1 = cp.spawn(cmd, { env: process.env });
-      p1.stdout.on("data", onData);
-      p1.on("exit", () => {
-        fs.unlink(cmd, () => {});
-        tc.env = env1;
-        tc.settingUp = false;
-        tc.start();
-      });
-    }
+    this.settingUp = true;
+    const script = setupScript(absolute, process.platform);
+    // the folder of the extension host may be read only
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "harbour-setup-"));
+    const file = path.join(dir, script.fileName);
+    fs.writeFileSync(file, script.content);
+    let output = "";
+    const setup = cp.spawn(script.command, [...script.args, file], {
+      env: this.env,
+    });
+    setup.stdout.on("data", (data: Buffer | string) => {
+      output += data.toString();
+    });
+    setup.stderr.on("data", (data: Buffer | string) =>
+      this.write(data.toString()),
+    );
+    setup.on("error", () => {
+      this.unableToStart = true;
+    });
+    // "close", not "exit": only then has all the output been read
+    setup.on("close", () => {
+      fs.rm(dir, { recursive: true, force: true }, () => {});
+      const { env, messages } = parseSetupOutput(output, process.platform);
+      for (const message of messages) this.write(message + "\r\n");
+      this.env = env;
+      this.settingUp = false;
+      this.start();
+    });
   }
 
   onDidWrite(fn: (data: string) => void): vscode.Disposable {

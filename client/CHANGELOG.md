@@ -1,3 +1,8 @@
+# 1.6.10
+
+- **Tasks** fix: the `env` of the `windows`, `linux` and `osx` sections of an `HBMK2` task was never applied.
+- **Tasks** fix: `setupBatch` did not work. On Linux and macOS the generated script was invalid and ran the setup in another shell, so its variables were lost; on Windows the `.bat` could not be started by the Node of current VS Code; `options.env` was discarded after it; and the names of the variables were changed to upper case on every system. The script now runs in a temporary folder.
+
 ## [1.6.9](https://github.com/bruno-ns/harbour-xharbour-community/compare/v1.6.8...v1.6.9) (2026-12-28)
 
 
