@@ -16,3 +16,6 @@ node_modules
 src
 appunti_formatter
 formatter-settings/jquery-3.6.0.slim.js
+test
+jest.config.js
+tsconfig.json
