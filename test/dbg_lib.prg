@@ -196,6 +196,14 @@ static procedure CheckSocket(lStopSent)
       else
          SockLog("CONNECTED")
          lJustConnected := .T.
+#ifndef __XHARBOUR__
+         // so the editor can name the thread as the program knows it. A line
+         // of its own, after the handshake: an editor that expects only the
+         // two lines of it keeps working. 0 in a single thread program.
+         if hb_threadID() > 0
+            hb_inetSend(t_oDebugInfo['socket'],"THREADID:"+alltrim(str(hb_threadID()))+CRLF)
+         endif
+#endif
       endif
    end do
    if empty(t_oDebugInfo['socket'])

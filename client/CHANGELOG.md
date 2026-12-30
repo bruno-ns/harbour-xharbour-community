@@ -1,5 +1,6 @@
 # 1.6.10
 
+- **Debugger** (Harbour, multithread): threads are named with the number the program gives them (`hb_threadID()`), instead of the order in which they connected. A program built with an older `dbg_lib` keeps working.
 - **Debugger** fix: a program built with the debugger ran many times slower when no editor was listening (started on its own, or after the debug session ended), because it tried to connect on every line. After the attempts of the start it now tries once a second, so **attach** keeps working.
 - **Debugger** fix: step out could run past the caller when a function called in the meantime was left through a `BREAK`, because the debugger counted the functions that ended and that one is never reported. It now stops at the first line at the level of the caller, as step over does.
 - **Debugger** fix: a function whose body includes a file with `#include` lost its name and its local variables in the debugger. The change of source file was read as the entry of a new function.

@@ -9,7 +9,6 @@ add one when you find a problem you will not fix now.
   socket and tests the breakpoints. Skipping both while no breakpoint is set made it about 1.8 times
   faster, and nothing once there is one, so it was not done. With multithreaded Harbour programs
   every thread pays it.
-- Thread ids shown by the debugger are the order of connection, not `hb_threadID()`.
 
 ## Screen designer
 

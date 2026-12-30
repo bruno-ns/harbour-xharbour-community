@@ -417,6 +417,16 @@ export class harbourDebugSession extends debugadapter.DebugSession {
             this.processLine(line);
             continue;
           }
+          // The number the program gives the thread (hb_threadID()), sent after
+          // the handshake by dbg_lib for Harbour. The id of DAP stays the order
+          // of connection; only the name shown changes. Read before the auto-GO
+          // check below, which takes the next line as the first of the thread.
+          if (line.startsWith("THREADID:")) {
+            const number = parseInt(line.substring(9), 10);
+            if (thread.id !== MAIN_THREAD_ID && number > 0)
+              thread.name = `Thread ${number}`;
+            continue;
+          }
           // Auto-GO race window: a freshly-connected non-main thread may have
           // entered dbg_lib's sleep+STOP:step branch before our auto-`GO`
           // arrived (the runtime sends the spurious "STOP:step" after a 100ms

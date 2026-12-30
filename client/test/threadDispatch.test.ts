@@ -1568,3 +1568,33 @@ describe("Phase 6: per-thread breakpoint state replay (#34)", () => {
     expect(session.mainThread.queue).toContain("BREAKPOINT\r\n+:test.prg:7");
   });
 });
+
+describe("the thread number sent by dbg_lib", () => {
+  function worker(): { session: harbourDebugSession; thread: ThreadState; events: CapturedEvent[] } {
+    const { session, events } = makeSession();
+    const thread = new ThreadState(2);
+    thread.pendingAutoGo = true;
+    session.threads.set(2, thread);
+    return { session, thread, events };
+  }
+
+  it("names the thread with it", () => {
+    const { session, thread } = worker();
+    session.processInput("THREADID:7\r\n", thread);
+    expect(thread.name).toBe("Thread 7");
+    expect(thread.id).toBe(2);
+  });
+
+  it("leaves the stray first stop of a new thread to be swallowed", () => {
+    const { session, thread, events } = worker();
+    session.processInput("THREADID:7\r\nSTOP:step\r\n", thread);
+    expect(findEvent(events, "stopped")).toBeUndefined();
+  });
+
+  it("keeps the name of the main thread", () => {
+    const { session } = makeSession();
+    const name = session.mainThread.name;
+    session.processInput("THREADID:1\r\n", session.mainThread);
+    expect(session.mainThread.name).toBe(name);
+  });
+});
