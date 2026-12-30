@@ -46,13 +46,13 @@ main ─┬─ bugfix/...   ─┐
 - The site is published from the branch of `DOCS_SOURCE_BRANCH` (in the fork, `staging`), with the
   VSIX of the same code on the download button (see [docs-site.md](docs-site.md)).
 
-## Beta and stable versions
+## Pre-release and stable versions
 
 `.github/workflows/release.yml` publishes to the Marketplace and Open VSX:
 
-- push to `staging`: a **pre-release** with an odd minor (1.7.0, 1.7.1...), tagged `beta-vX.Y.Z`;
+- push to `staging`: a **pre-release** with an odd minor (1.7.0, 1.7.1...), tagged `pre-release-vX.Y.Z`;
 - push to `main`: a **stable** version computed by semantic-release from the commit messages. A
-  `feat` after a beta skips the odd minor (1.6.8 → 1.8.0).
+  `feat` after a pre-release skips the odd minor (1.6.8 → 1.8.0).
 
 The Marketplace accepts only `major.minor.patch` and never the same number twice. The numbers are
 decided by `scripts/release-version.js`. Every push to `staging` publishes: add `[skip ci]` to the
