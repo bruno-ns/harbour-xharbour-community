@@ -1043,7 +1043,14 @@ export class Provider {
       let code = false;
       for (let i = 0; i < lines.length; i++) {
         this.currLine = pre + lines[i];
-        const words = this.currLine.replace(/\s+/g, " ").trim().split(" ");
+        // The ";" that continues a physical line is not part of the statement:
+        // left in the words, it stuck to the next name of a declaration list
+        // and that name was lost.
+        const words = this.currLine
+          .replace(/;[ \t]*\r\n/g, " ")
+          .replace(/\s+/g, " ")
+          .trim()
+          .split(" ");
         if (words.length === 0) continue;
         code = true;
         words[0] = words[0].toLowerCase();

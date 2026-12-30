@@ -148,12 +148,18 @@ export function hasWorkspaceDefinition(
 ): boolean {
   if (scope.def) return true;
   const { word, refType } = scope;
+  // A local, a parameter or a static is private to its routine or file: one
+  // with the same name elsewhere says nothing about this symbol, and taking it
+  // as its definition would rename unrelated code across the workspace.
   const check = (pp: Provider): boolean =>
     pp.funcList.some(
       (i) =>
         i.foundLike === "definition" &&
         i.nameCmp === word &&
-        kindToRefType(i.kind) === refType,
+        kindToRefType(i.kind) === refType &&
+        i.kind !== "local" &&
+        i.kind !== "param" &&
+        i.kind !== "static",
     );
   if (check(pThis)) return true;
   for (const file in providers) {

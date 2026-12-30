@@ -1,3 +1,8 @@
+# 1.6.10
+
+- **Language server** fix: the first variable of each line that continues a declaration with `;` (`LOCAL a := 1,;` / `b`) was not declared: it had no hover, was missing from the outline and was coloured as an unknown word. The `;` stayed in the text of the line and stuck to the next name; it is now removed before the line is read.
+- **Language server** fix: renaming a variable with no visible declaration could rewrite other files of the workspace, because a local, parameter or static with the same name anywhere counted as its definition. Only declarations that other files can see count now.
+
 ## [1.6.9](https://github.com/bruno-ns/harbour-xharbour-community/compare/v1.6.8...v1.6.9) (2026-12-28)
 
 
