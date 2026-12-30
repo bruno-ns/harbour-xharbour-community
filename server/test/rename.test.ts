@@ -220,3 +220,32 @@ describe("rename — class.prg", () => {
     expect(locs.length).toBeGreaterThanOrEqual(2);
   });
 });
+
+describe("hasWorkspaceDefinition of a name with no visible declaration", () => {
+  function parse(uri: string, source: string): Provider {
+    const p = new Provider(false);
+    p.parseString(source, uri);
+    return p;
+  }
+  // `y` is assigned in Main() and declared nowhere the cursor can see
+  const main = parse("file:///a.prg", "PROCEDURE Main()\n   y := 1\nRETURN\n");
+  const renameable = (other: string): boolean =>
+    hasWorkspaceDefinition(
+      { "file:///b.prg": parse("file:///b.prg", other) },
+      "file:///a.prg",
+      main,
+      resolveScope(main, "y", " ", ":", 1),
+    );
+
+  it.each([
+    "PROCEDURE Other()\n   LOCAL y\nRETURN\n",
+    "PROCEDURE Other( y )\nRETURN\n",
+    "STATIC y\n",
+  ])("is not defined by a variable private to another place: %s", (other) => {
+    expect(renameable(other)).toBe(false);
+  });
+
+  it("is defined by a PUBLIC of another file", () => {
+    expect(renameable("PROCEDURE Init()\n   PUBLIC y\nRETURN\n")).toBe(true);
+  });
+});
