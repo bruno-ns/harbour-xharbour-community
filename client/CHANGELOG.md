@@ -1,3 +1,7 @@
+# 1.6.10
+
+- **Debugger** fix (Harbour): a program whose error block calls the one it replaced called itself until it crashed when built with the debugger. Each wrapper of the debugger now keeps the block it replaced, and an error already reported does not stop the program a second time.
+
 ## [1.6.9](https://github.com/bruno-ns/harbour-xharbour-community/compare/v1.6.8...v1.6.9) (2026-12-28)
 
 
