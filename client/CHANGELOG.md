@@ -1,3 +1,7 @@
+# 1.6.10
+
+- **Translations** fix: texts of settings, debugger and tasks were shown in English because their keys were missing: 66 in Brazilian Portuguese, 5 in Spanish and 2 in Italian. A test now fails when a key of the English file is missing in another language.
+
 ## [1.6.9](https://github.com/bruno-ns/harbour-xharbour-community/compare/v1.6.8...v1.6.9) (2026-12-28)
 
 

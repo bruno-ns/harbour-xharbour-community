@@ -14,8 +14,7 @@
 - Every text goes through `localize()` (`client/src/messageBundle.ts`) with a key of
   `client/package.nls.json`, and the key exists in the 4 files: `package.nls.json` (English),
   `package.nls.pt-br.json`, `package.nls.es.json`, `package.nls.it.json`. Translate them; do not leave
-  English in the other files. No test checks that a key exists in all 4 files: check it yourself
-  (`client/test/localize.test.ts` only tests `localize()`).
+  English in the other files. `client/test/translations.test.ts` fails when a file misses a key.
 - Settings: title and description of each `harbour.*` setting also come from `package.nls*.json`
   (`%key%` in `client/package.json`). The site generates its settings table from them.
 - The designer page (webview) receives its texts from the extension (keys
