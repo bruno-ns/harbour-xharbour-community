@@ -419,6 +419,7 @@ export class Provider {
 
   linePP(line: string): string {
     let i = 0;
+    let closedComment = false;
     if (this.comment) {
       const endComment = line.indexOf("*/");
       if (endComment === -1) {
@@ -429,6 +430,7 @@ export class Provider {
       this.lastComment += "\r\n" + line.substring(0, endComment);
       line = " ".repeat(endComment + 2) + line.substr(endComment + 2);
       this.comment = false;
+      closedComment = true;
       i = endComment + 2;
     }
     if (this.pragmaText) {
@@ -442,7 +444,9 @@ export class Provider {
       }
     }
     if (line.trim().length === 0) {
-      if (!this.cont) this.resetComments();
+      // the line that only closes a block comment is not a blank line: the
+      // comment still belongs to the code below it
+      if (!this.cont && !closedComment) this.resetComments();
       this.lineStates.push(new lineState(this.cMode ? 1 : 0));
       return "";
     }

@@ -1,3 +1,7 @@
+# 1.6.10
+
+- **Language server** fix: a `$DOC$` block, or any block comment, whose `*/` is alone on its line was not attached to the function below it, so hover did not show it. The line that closes the comment was taken for a blank line, which discards the pending comments.
+
 ## [1.6.9](https://github.com/bruno-ns/harbour-xharbour-community/compare/v1.6.8...v1.6.9) (2026-12-28)
 
 
