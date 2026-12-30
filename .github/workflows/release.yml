@@ -52,8 +52,8 @@ jobs:
       - name: Build
         run: npm run build
 
-      # main: the minor used by the betas cannot be a stable version
-      - name: Reserve the version of the betas
+      # main: the minor used by the pre-releases cannot be a stable version
+      - name: Reserve the version of the pre-releases
         if: github.ref_name == 'main'
         run: |
           read -r tag commit <<< "$(node scripts/release-version.js reserve)"
@@ -78,12 +78,12 @@ jobs:
             echo "published=false" >> "$GITHUB_OUTPUT"
           fi
 
-      # staging: a pre-release (beta) with an odd minor, see scripts/release-version.js
-      - name: Package the beta
-        id: beta
+      # staging: a pre-release with an odd minor, see scripts/release-version.js
+      - name: Package the pre-release
+        id: prerelease
         if: github.ref_name == 'staging'
         run: |
-          VERSION=$(node scripts/release-version.js beta)
+          VERSION=$(node scripts/release-version.js pre-release)
           cd client
           npm version "$VERSION" --no-git-tag-version
           rm -f ../harbour-extension.vsix
@@ -92,29 +92,29 @@ jobs:
 
       - name: Publish to VS Code Marketplace
         id: marketplace
-        if: (steps.semantic.outputs.published == 'true' || steps.beta.outcome == 'success') && env.HAS_VSCE_PAT == 'true'
+        if: (steps.semantic.outputs.published == 'true' || steps.prerelease.outcome == 'success') && env.HAS_VSCE_PAT == 'true'
         env:
           VSCE_PAT: ${{ secrets.VSCE_PAT }}
         working-directory: client
         run: npx --yes @vscode/vsce publish ${{ github.ref_name == 'staging' && '--pre-release' || '' }} --packagePath ../harbour-extension.vsix
 
       - name: Publish to Open VSX
-        if: (steps.semantic.outputs.published == 'true' || steps.beta.outcome == 'success') && env.HAS_OVSX_PAT == 'true'
+        if: (steps.semantic.outputs.published == 'true' || steps.prerelease.outcome == 'success') && env.HAS_OVSX_PAT == 'true'
         env:
           OVSX_PAT: ${{ secrets.OVSX_PAT }}
         working-directory: client
         run: npx --yes ovsx publish ${{ github.ref_name == 'staging' && '--pre-release' || '' }} --packagePath ../harbour-extension.vsix
 
       # the tag keeps the number from being used again, even if Open VSX failed
-      - name: GitHub pre-release of the beta
-        if: always() && steps.beta.outcome == 'success' && steps.marketplace.outcome != 'failure'
+      - name: GitHub pre-release
+        if: always() && steps.prerelease.outcome == 'success' && steps.marketplace.outcome != 'failure'
         env:
           GH_TOKEN: ${{ github.token }}
-          VERSION: ${{ steps.beta.outputs.version }}
+          VERSION: ${{ steps.prerelease.outputs.version }}
         run: >
-          gh release create "beta-v$VERSION" harbour-extension.vsix
+          gh release create "pre-release-v$VERSION" harbour-extension.vsix
           --prerelease --target "$GITHUB_SHA"
-          --title "v$VERSION (beta)" --generate-notes
+          --title "v$VERSION (pre-release)" --generate-notes
 
       - name: Summary
         if: always()
@@ -124,7 +124,7 @@ jobs:
             echo ""
             echo "- Branch: \`${{ github.ref_name }}\`"
             echo "- Published: \`${{ steps.semantic.outputs.published == 'true' || steps.marketplace.outcome == 'success' }}\`"
-            echo "- Version: \`${{ steps.semantic.outputs.version || steps.beta.outputs.version || 'n/a' }}\`"
+            echo "- Version: \`${{ steps.semantic.outputs.version || steps.prerelease.outputs.version || 'n/a' }}\`"
             echo "- VS Code Marketplace token: \`${{ env.HAS_VSCE_PAT }}\`"
             echo "- Open VSX token: \`${{ env.HAS_OVSX_PAT }}\`"
           } >> "$GITHUB_STEP_SUMMARY"
